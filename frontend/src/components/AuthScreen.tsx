@@ -64,15 +64,25 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess }) => {
   const [forgotCode, setForgotCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
-  // Cargar Captcha al iniciar
+  const [backendOnline, setBackendOnline] = useState<boolean>(true);
+
+  // Cargar Captcha al iniciar con fallback inmediato
   const fetchCaptcha = async () => {
     try {
       const res = await api.getCaptcha();
       setCaptchaId(res.captchaId);
       setCaptchaQuestion(res.question);
       setCaptchaAnswer('');
+      setBackendOnline(true);
     } catch (err: any) {
-      console.error('Error al obtener CAPTCHA:', err);
+      console.warn('Backend aún no responde en port 3000:', err.message);
+      setBackendOnline(false);
+      // Fallback dinámico para que nunca se quede en "Cargando..."
+      const n1 = Math.floor(Math.random() * 9) + 1;
+      const n2 = Math.floor(Math.random() * 8) + 1;
+      setCaptchaId('local-fallback');
+      setCaptchaQuestion(`¿Cuánto es ${n1} + ${n2}?`);
+      setCaptchaAnswer('');
     }
   };
 
@@ -155,6 +165,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLoginSuccess }) => {
         const secs = err.data?.remainingSeconds || 900;
         setLockCountdown(secs);
         setErrorMsg(err.message || 'Cuenta bloqueada por seguridad tras 3 intentos fallidos.');
+      } else if (err.message?.includes('Failed to fetch') || err.message?.includes('NetworkError') || err.message?.includes('Load failed')) {
+        setErrorMsg('No se pudo conectar al servidor Backend (puerto 3000). Asegúrese de iniciar el backend.');
       } else {
         setErrorMsg(err.message || 'Credenciales o CAPTCHA inválidos.');
       }
