@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --marina-cream: #FFF1E7;
+  --marina-sky: #B5D2E6;
+  --marina-blue: #326080;
+  --marina-brown: #805232;
+  --orange-brand: #f58a3a;
+  --orange-light: #ffb066;
+  --bg-dark: #090e17;
+  --bg-card: rgba(18, 27, 44, 0.75);
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color: #f1f5f9;
+  background-color: var(--bg-dark);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Glassmorphism styling */
+.glass-panel {
+  background: rgba(18, 27, 44, 0.7);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(181, 210, 230, 0.12);
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.glass-card {
+  background: linear-gradient(135deg, rgba(25, 38, 60, 0.65), rgba(15, 23, 42, 0.8));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(181, 210, 230, 0.18);
+  box-shadow: 0 20px 45px -10px rgba(5, 12, 25, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Glowing background animated orbs */
+.orb-glow {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.35;
+  animation: floatOrb 16s ease-in-out infinite alternate;
+}
+
+.orb-blue {
+  width: 450px;
+  height: 450px;
+  background: radial-gradient(circle, #326080, #1e3a8a 70%);
+  top: -80px;
+  right: -50px;
+}
+
+.orb-orange {
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(circle, #f58a3a, #c2410c 70%);
+  bottom: -60px;
+  left: -40px;
+  animation-delay: -5s;
+}
+
+.orb-sky {
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, #B5D2E6, #326080 70%);
+  top: 40%;
+  left: 20%;
+  opacity: 0.15;
+  animation-delay: -9s;
+}
+
+@keyframes floatOrb {
+  0% { transform: translateY(0) translateX(0) scale(1); }
+  50% { transform: translateY(-30px) translateX(25px) scale(1.08); }
+  100% { transform: translateY(20px) translateX(-20px) scale(0.95); }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(50, 96, 128, 0.6);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 138, 58, 0.8);
+}

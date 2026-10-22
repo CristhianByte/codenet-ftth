@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: codenet
+  labels:
+    app.kubernetes.io/name: codenet
+    app.kubernetes.io/part-of: codenet-ftth
