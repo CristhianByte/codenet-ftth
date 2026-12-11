@@ -12,10 +12,12 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { DevicesService } from './devices.service';
 import { CreateDeviceDto, InstallDeviceDto } from './dto/device.dto';
-import { JwtAuthGuard } from '../auth/guards';
+import { JwtAuthGuard, RolesGuard, Roles } from '../auth/guards';
+import { UserRole } from '../users/user.entity';
 
 @ApiTags('Almacén OYM - Inventario de Equipos (Android TV / Routers)')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.TECNICO)
 @ApiBearerAuth()
 @Controller('devices')
 export class DevicesController {
@@ -51,7 +53,8 @@ export class DevicesController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Eliminación lógica de un equipo del inventario' })
+  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
+  @ApiOperation({ summary: 'Eliminación lógica de un equipo del inventario (Admin o Supervisor)' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.devicesService.softDelete(id);
   }

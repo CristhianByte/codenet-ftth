@@ -28,11 +28,6 @@ export class CreateDeviceDto {
   @IsOptional()
   macAddress?: string;
 
-  @ApiPropertyOptional({ example: '2610717091' })
-  @IsString()
-  @IsOptional()
-  loid?: string;
-
   @ApiPropertyOptional({ example: 'ASIGNADO', enum: DeviceStatus })
   @IsString()
   @IsOptional()
@@ -45,30 +40,20 @@ export class CreateDeviceDto {
 }
 
 export class InstallDeviceDto {
-  @ApiProperty({ example: '344439933' })
+  @ApiPropertyOptional({ example: '344439933' })
   @IsString()
-  @IsNotEmpty()
-  numSolicitud: string;
+  @IsOptional()
+  numSolicitud?: string;
+
+  @ApiPropertyOptional({ example: '344439933', description: 'Alias de numSolicitud' })
+  @IsString()
+  @IsOptional()
+  numeroSolicitud?: string;
 
   @ApiProperty({ example: 'ZTEGC8492018' })
   @IsString()
   @IsNotEmpty()
   numeroSerie: string;
-
-  @ApiPropertyOptional({ description: 'Foto frontal en base64 o URL' })
-  @IsString()
-  @IsOptional()
-  fotoFrontal?: string;
-
-  @ApiPropertyOptional({ description: 'Foto posterior en base64 o URL' })
-  @IsString()
-  @IsOptional()
-  fotoTrasera?: string;
-
-  @ApiPropertyOptional({ description: 'Firma del cliente en base64' })
-  @IsString()
-  @IsOptional()
-  firmaCliente?: string;
 
   @ApiPropertyOptional({ example: 1 })
   @IsNumber()

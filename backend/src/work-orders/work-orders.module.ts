@@ -5,9 +5,10 @@ import { WorkOrdersController } from './work-orders.controller';
 import { WorkOrder } from './work-order.entity';
 import { Material } from '../materials/material.entity';
 import { User } from '../users/user.entity';
+import { TariffsModule } from '../tariffs/tariffs.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([WorkOrder, Material, User])],
+  imports: [TypeOrmModule.forFeature([WorkOrder, Material, User]), TariffsModule],
   controllers: [WorkOrdersController],
   providers: [WorkOrdersService],
   exports: [WorkOrdersService],

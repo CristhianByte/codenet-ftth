@@ -6,9 +6,18 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // 1. Habilitar CORS para conexión con Frontend React
+  // 1. Habilitar CORS: localhost + dominio(s) de Vercel definidos en FRONTEND_URL (separados por coma)
+  const origenesPermitidos = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    ...(process.env.FRONTEND_URL || '')
+      .split(',')
+      .map((origen) => origen.trim())
+      .filter(Boolean),
+  ];
+
   app.enableCors({
-    origin: '*',
+    origin: origenesPermitidos,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });
@@ -29,7 +38,7 @@ async function bootstrap() {
   const config = new DocumentBuilder()
     .setTitle('CodeNet FTTH - API REST')
     .setDescription(
-      'Sistema de Gestión, Control, Liquidación y Extracción IA de Órdenes de Trabajo FTTH para Contratistas de Telecomunicaciones (Entel Bolivia). Proyecto Cristhian Ernesto Paye Luna.',
+      'Sistema de Gestión, Control y Liquidación de Órdenes de Trabajo FTTH para Redes de Telecomunicaciones CodeNet. Proyecto Cristhian Ernesto Paye Luna.',
     )
     .setVersion('1.0.0')
     .addBearerAuth(
@@ -46,11 +55,8 @@ async function bootstrap() {
     .addTag('Autenticación y Seguridad', 'Login, registro con fortaleza de contraseña, CAPTCHA y recuperación')
     .addTag('Órdenes de Trabajo (OT)', 'CRUD completo con eliminación lógica y tarifas por evento')
     .addTag('Materiales de Instalación', 'Control de materiales y sumatoria mensual')
-    .addTag('Almacén OYM - Inventario de Equipos (Android TV / Routers)', 'Gestión y activación de equipos')
-    .addTag('Agente Inteligente - Extractor IA de PDF (Entel FTTH)', 'Extracción inteligente de campos desde la OT')
     .addTag('Reportes y Gráficos Estadísticos', 'Liquidación mensual y analítica para gráficos')
     .addTag('Auditoría - Logs de Acceso', 'Registro de ingresos, salidas, IP, browser y bloqueos')
-    .addTag('Integración con Telegram', 'Envío de enlaces de GitHub y demostración en vivo')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

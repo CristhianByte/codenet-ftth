@@ -84,14 +84,11 @@ export class DevicesService {
 
     // Vincular orden si existe
     const workOrder = await this.workOrderRepo.findOne({
-      where: { numSolicitud: dto.numSolicitud },
+      where: { numeroSolicitud: dto.numSolicitud },
     });
 
-    device.numSolicitud = dto.numSolicitud;
+    device.numSolicitud = dto.numSolicitud || dto.numeroSolicitud || device.numSolicitud;
     device.estado = DeviceStatus.INSTALADO;
-    device.fotoFrontal = dto.fotoFrontal || '';
-    device.fotoTrasera = dto.fotoTrasera || '';
-    device.firmaCliente = dto.firmaCliente || '';
     device.fechaInstalacion = new Date();
     if (workOrder) {
       device.workOrder = workOrder;

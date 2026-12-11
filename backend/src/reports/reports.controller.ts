@@ -1,10 +1,12 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { ReportsService } from './reports.service';
-import { JwtAuthGuard } from '../auth/guards';
+import { JwtAuthGuard, RolesGuard, Roles } from '../auth/guards';
+import { UserRole, User } from '../users/user.entity';
 
 @ApiTags('Reportes y Gráficos Estadísticos')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.TECNICO)
 @ApiBearerAuth()
 @Controller('reports')
 export class ReportsController {
@@ -19,17 +21,34 @@ export class ReportsController {
     @Query('year') year?: string,
     @Query('month') month?: string,
     @Query('tecnicoId') tecnicoId?: string,
+    @Req() req?: { user: User },
   ) {
+    const usuario = (req as { user: User }).user;
     return this.reportsService.getMonthlyReport(
       year ? parseInt(year, 10) : undefined,
       month ? parseInt(month, 10) : undefined,
-      tecnicoId ? parseInt(tecnicoId, 10) : undefined,
+      [UserRole.ADMIN, UserRole.SUPERVISOR].includes(usuario.role as UserRole)
+        ? tecnicoId
+          ? parseInt(tecnicoId, 10)
+          : undefined
+        : usuario.id,
     );
   }
 
   @Get('statistics')
-  @ApiOperation({ summary: 'Obtener métricas y conjuntos de datos para gráficos estadísticos (Chart.js / SVG)' })
-  getStatistics() {
-    return this.reportsService.getStatistics();
+  @ApiOperation({ summary: 'Obtener métricas y conjuntos de datos para gráficos estadísticos por mes o históricos' })
+  @ApiQuery({ name: 'year', required: false, type: Number })
+  @ApiQuery({ name: 'month', required: false, type: Number })
+  @ApiQuery({ name: 'all', required: false, type: Boolean, description: 'true = sumar todos los meses (histórico)' })
+  getStatistics(
+    @Query('year') year?: string,
+    @Query('month') month?: string,
+    @Query('all') all?: string,
+  ) {
+    return this.reportsService.getStatistics(
+      year ? parseInt(year, 10) : undefined,
+      month ? parseInt(month, 10) : undefined,
+      all === 'true' || all === '1',
+    );
   }
 }

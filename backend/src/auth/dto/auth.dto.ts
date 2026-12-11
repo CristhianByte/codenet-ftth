@@ -37,7 +37,7 @@ export class RegisterDto {
   @MinLength(6)
   password: string;
 
-  @ApiPropertyOptional({ example: 'TECNICO', enum: ['ADMIN', 'SUPERVISOR', 'TECNICO'] })
+  @ApiPropertyOptional({ example: 'TECNICO', enum: ['ADMIN', 'TECNICO'] })
   @IsString()
   @IsOptional()
   role?: string;
@@ -49,7 +49,7 @@ export class LoginDto {
   @IsNotEmpty()
   username: string;
 
-  @ApiProperty({ example: 'Admin123*' })
+  @ApiProperty({ example: 'admin123' })
   @IsString()
   @IsNotEmpty()
   password: string;

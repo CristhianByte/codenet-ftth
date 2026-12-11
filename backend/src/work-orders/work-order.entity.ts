@@ -12,116 +12,59 @@ import { User } from '../users/user.entity';
 import { Material } from '../materials/material.entity';
 
 export enum WorkOrderStatus {
-  PENDIENTE = 'PENDIENTE',
-  HOY = 'HOY',
-  REZAGADA = 'REZAGADA',
-  FUTURA = 'FUTURA',
+  FINALIZADO = 'FINALIZADO',
   EN_PROCESO = 'EN_PROCESO',
-  COMPLETADA = 'COMPLETADA',
-  CANCELADA = 'CANCELADA',
+  FUTURA = 'FUTURA',
 }
 
 export enum EventType {
-  NUEVA_CONEXION = 'NUEVA_CONEXION', // 160 Bs (13.33 USD)
-  INSTALACION_CON_STB = 'INSTALACION_CON_STB', // 180 Bs (160 + 20) (15.00 USD)
-  ADICION_STB = 'ADICION_STB', // 60 Bs (5.00 USD)
+  NUEVA_CONEXION = 'NUEVA_CONEXION',
+  INSTALACION_CON_STB = 'INSTALACION_CON_STB',
+  ADICION_STB = 'ADICION_STB',
   FALLA_RECLAMO = 'FALLA_RECLAMO',
 }
 
 @Entity('ordenes_trabajo')
 export class WorkOrder {
-  @PrimaryGeneratedColumn('increment')
+  @PrimaryGeneratedColumn({ type: 'int' })
   id: number;
 
-  @Column({ unique: true })
-  numSolicitud: string; // Ej: 345625067
+  @Column({ type: 'varchar', default: '', nullable: true })
+  numeroSolicitud: string;
 
-  @Column({ nullable: true })
-  idOt: string; // Ej: 5525684
+  /** Auto-correlativo por técnico y mes, calculado en el servicio. */
+  @Column({ type: 'varchar', default: '', nullable: true })
+  idOt: string;
 
-  @Column({ nullable: true })
-  idFtth: string; // Ej: 2051585
+  @Column({ type: 'date', nullable: true })
+  fechaRecepcion: string | null;
 
-  @Column({ nullable: true })
-  loid: string; // Ej: 2610717091
-
-  @Column()
-  nombreCliente: string; // Ej: CRISPIN MAMANI CABALLERO
-
-  @Column({ nullable: true })
-  telefonoCliente: string; // Ej: 68081134
-
-  @Column({ default: EventType.NUEVA_CONEXION })
+  @Column({ type: 'varchar', default: EventType.NUEVA_CONEXION, nullable: true })
   tipoEvento: string;
 
-  @Column({ nullable: true })
-  fechaRecepcion: string; // Ej: 2026-10-08
+  @Column({ type: 'int', default: 0, nullable: true })
+  cantidadStb: number;
 
-  @Column({ nullable: true })
-  departamento: string; // Ej: LA PAZ
+  @Column({ type: 'varchar', default: WorkOrderStatus.FINALIZADO, nullable: true })
+  estado: string;
 
-  @Column({ nullable: true })
-  provincia: string; // Ej: MURILLO
+  @Column({ type: 'varchar', default: '', nullable: true })
+  nombreCliente: string;
 
-  @Column({ nullable: true })
-  ciudadLocalidad: string; // Ej: EL ALTO
+  @Column({ type: 'varchar', nullable: true })
+  telefonoCliente: string | null;
 
-  @Column({ nullable: true })
-  direccion: string; // Ej: ZONA PASANKERI, CALLE 7 DE AGOSTO, CASA 485
+  @Column({ type: 'varchar', default: 'La Paz', nullable: true })
+  departamento: string;
 
-  @Column({ nullable: true })
-  referencia: string; // Ej: FRENTE A LA IGLESIA ADVENTISTA
+  @Column({ type: 'varchar', nullable: true })
+  provincia: string | null;
 
-  @Column({ nullable: true })
-  nodoOlt: string; // Ej: OLT_CIUDAD_SATELITE_-_EL_ALTO
+  @Column({ type: 'varchar', nullable: true })
+  localidad: string | null;
 
-  @Column({ nullable: true })
-  tarjetaOlt: string; // Ej: 6
-
-  @Column({ nullable: true })
-  puertoGpon: string; // Ej: 1-1-6-14
-
-  @Column({ nullable: true })
-  cajaNap: string; // Ej: 110A
-
-  @Column({ nullable: true })
-  puertoNap: string; // Ej: /1/6
-
-  @Column({ nullable: true })
-  spliter: string; // Ej: 110 / /1/1
-
-  @Column({ nullable: true, default: 'ZTE' })
-  marcaOnt: string; // ZTE, HUAWEI
-
-  @Column({ nullable: true, default: 'F660' })
-  modeloOnt: string;
-
-  @Column({ nullable: true })
-  serieOnt: string;
-
-  @Column({ default: 0 })
-  cantidadStb: number; // Decodificadores Android TV
-
-  @Column({
-    type: 'varchar',
-    default: WorkOrderStatus.PENDIENTE,
-  })
-  estadoOt: string;
-
-  @Column({ type: 'decimal', precision: 8, scale: 2, default: 160.0 })
-  precioTotalBs: number; // Monto calculado en Bolivianos
-
-  @Column({ type: 'decimal', precision: 8, scale: 2, default: 13.33 })
-  precioTotalUsd: number; // Monto equivalente en USD (1$ = 12 Bs)
-
-  @Column({ nullable: true })
-  ayudante: string; // Nombre del técnico ayudante (ej: NESTOR, CRIS)
-
-  @Column({ type: 'text', nullable: true })
-  observaciones: string;
-
-  @Column({ default: true })
-  isActive: boolean; // Eliminación lógica
+  @Column({ type: 'varchar', nullable: true })
+  direccion: string | null;
 
   @ManyToOne(() => User, (user) => user.ordenesTrabajo, {
     nullable: true,
@@ -129,6 +72,48 @@ export class WorkOrder {
   })
   @JoinColumn({ name: 'tecnicoId' })
   tecnico: User | null;
+
+  @Column({ type: 'int', nullable: true })
+  tecnicoId: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  tecnico2Id: number | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  tecnico2Externo: string | null;
+
+  @Column({ type: 'boolean', default: false, nullable: true })
+  createdByAdmin: boolean;
+
+  @Column({ type: 'varchar', nullable: true })
+  cajaNap: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  puertoNap: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  nodoOlt: string | null;
+
+  @Column({ type: 'varchar', default: 'ZTE', nullable: true })
+  equipoMarca: string;
+
+  @Column({ type: 'varchar', default: 'F6600P', nullable: true })
+  equipoModelo: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  equipoSerie: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  observaciones: string | null;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, default: 160, nullable: true })
+  tarifaBs: number;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, default: 22.99, nullable: true })
+  tarifaUsd: number;
+
+  @Column({ type: 'boolean', default: true, nullable: true })
+  isActive: boolean;
 
   @OneToOne(() => Material, (mat) => mat.workOrder, {
     cascade: true,

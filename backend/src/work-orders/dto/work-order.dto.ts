@@ -3,149 +3,159 @@ import {
   IsString,
   IsOptional,
   IsNumber,
+  IsBoolean,
   IsEnum,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EventType, WorkOrderStatus } from '../work-order.entity';
+import { UpdateMaterialDto } from '../../materials/dto/material.dto';
 
 export class CreateWorkOrderDto {
   @ApiProperty({ example: '345625067' })
   @IsString()
   @IsNotEmpty()
-  numSolicitud: string;
+  numeroSolicitud: string;
 
-  @ApiPropertyOptional({ example: '5525684' })
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
   idOt?: string;
 
-  @ApiPropertyOptional({ example: '2051585' })
-  @IsString()
-  @IsOptional()
-  idFtth?: string;
-
-  @ApiPropertyOptional({ example: '2610717091' })
-  @IsString()
-  @IsOptional()
-  loid?: string;
-
-  @ApiProperty({ example: 'CRISPIN MAMANI CABALLERO' })
+  @ApiProperty({ example: '06/12/2026' })
   @IsString()
   @IsNotEmpty()
-  nombreCliente: string;
+  fechaRecepcion: string;
 
-  @ApiPropertyOptional({ example: '68081134' })
-  @IsString()
-  @IsOptional()
-  telefonoCliente?: string;
-
-  @ApiProperty({ example: 'NUEVA_CONEXION', enum: EventType })
-  @IsString()
-  @IsNotEmpty()
-  tipoEvento: string;
-
-  @ApiPropertyOptional({ example: '2026-10-08' })
-  @IsString()
-  @IsOptional()
-  fechaRecepcion?: string;
-
-  @ApiPropertyOptional({ example: 'LA PAZ' })
-  @IsString()
-  @IsOptional()
-  departamento?: string;
-
-  @ApiPropertyOptional({ example: 'MURILLO' })
-  @IsString()
-  @IsOptional()
-  provincia?: string;
-
-  @ApiPropertyOptional({ example: 'EL ALTO' })
-  @IsString()
-  @IsOptional()
-  ciudadLocalidad?: string;
-
-  @ApiPropertyOptional({ example: 'ZONA PASANKERI, CALLE 7 DE AGOSTO, CASA 485' })
-  @IsString()
-  @IsOptional()
-  direccion?: string;
-
-  @ApiPropertyOptional({ example: 'FRENTE A LA IGLESIA ADVENTISTA' })
-  @IsString()
-  @IsOptional()
-  referencia?: string;
-
-  @ApiPropertyOptional({ example: 'OLT_CIUDAD_SATELITE_-_EL_ALTO' })
-  @IsString()
-  @IsOptional()
-  nodoOlt?: string;
-
-  @ApiPropertyOptional({ example: '6' })
-  @IsString()
-  @IsOptional()
-  tarjetaOlt?: string;
-
-  @ApiPropertyOptional({ example: '1-1-6-14' })
-  @IsString()
-  @IsOptional()
-  puertoGpon?: string;
-
-  @ApiPropertyOptional({ example: '110A' })
-  @IsString()
-  @IsOptional()
-  cajaNap?: string;
-
-  @ApiPropertyOptional({ example: '/1/6' })
-  @IsString()
-  @IsOptional()
-  puertoNap?: string;
-
-  @ApiPropertyOptional({ example: '110' })
-  @IsString()
-  @IsOptional()
-  spliter?: string;
-
-  @ApiPropertyOptional({ example: 'ZTE' })
-  @IsString()
-  @IsOptional()
-  marcaOnt?: string;
-
-  @ApiPropertyOptional({ example: 'F660' })
-  @IsString()
-  @IsOptional()
-  modeloOnt?: string;
-
-  @ApiPropertyOptional({ example: 'ZTEGC99214' })
-  @IsString()
-  @IsOptional()
-  serieOnt?: string;
+  @ApiProperty({ enum: EventType })
+  @IsEnum(EventType)
+  tipoEvento: EventType;
 
   @ApiPropertyOptional({ example: 0 })
   @IsNumber()
   @IsOptional()
   cantidadStb?: number;
 
-  @ApiPropertyOptional({ example: 'HOY', enum: WorkOrderStatus })
+  @ApiPropertyOptional({ enum: WorkOrderStatus })
+  @IsEnum(WorkOrderStatus)
+  @IsOptional()
+  estado?: WorkOrderStatus;
+
+  @ApiProperty({ example: 'MARIA GOMEZ' })
+  @IsString()
+  @IsNotEmpty()
+  nombreCliente: string;
+
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
-  estadoOt?: string;
+  telefonoCliente?: string;
 
-  @ApiPropertyOptional({ example: 'NESTOR' })
+  @ApiPropertyOptional({ example: 'La Paz' })
   @IsString()
   @IsOptional()
-  ayudante?: string;
+  departamento?: string;
 
-  @ApiPropertyOptional({ example: 'Instalación completada sin novedades' })
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  provincia?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  localidad?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  direccion?: string;
+
+  @ApiPropertyOptional()
+  @IsNumber()
+  @IsOptional()
+  tecnicoId?: number;
+
+  @ApiPropertyOptional()
+  @IsNumber()
+  @IsOptional()
+  tecnico2Id?: number;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  tecnico2Externo?: string;
+
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  createdByAdmin?: boolean;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  cajaNap?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  puertoNap?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  nodoOlt?: string;
+
+  @ApiPropertyOptional({ example: 'ZTE' })
+  @IsString()
+  @IsOptional()
+  equipoMarca?: string;
+
+  @ApiPropertyOptional({ example: 'F6600P' })
+  @IsString()
+  @IsOptional()
+  equipoModelo?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  equipoSerie?: string;
+
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
   observaciones?: string;
 
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
+  @ApiPropertyOptional()
   @IsOptional()
-  tecnicoId?: number;
+  materiales?: UpdateMaterialDto;
 }
 
 export class UpdateWorkOrderDto {
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  numeroSolicitud?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  fechaRecepcion?: string;
+
+  @ApiPropertyOptional({ enum: EventType })
+  @IsEnum(EventType)
+  @IsOptional()
+  tipoEvento?: EventType;
+
+  @ApiPropertyOptional()
+  @IsNumber()
+  @IsOptional()
+  cantidadStb?: number;
+
+  @ApiPropertyOptional({ enum: WorkOrderStatus })
+  @IsEnum(WorkOrderStatus)
+  @IsOptional()
+  estado?: WorkOrderStatus;
+
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()
@@ -159,12 +169,17 @@ export class UpdateWorkOrderDto {
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()
-  tipoEvento?: string;
+  departamento?: string;
 
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()
-  fechaRecepcion?: string;
+  provincia?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  localidad?: string;
 
   @ApiPropertyOptional()
   @IsString()
@@ -172,9 +187,19 @@ export class UpdateWorkOrderDto {
   direccion?: string;
 
   @ApiPropertyOptional()
+  @IsNumber()
+  @IsOptional()
+  tecnicoId?: number;
+
+  @ApiPropertyOptional()
+  @IsNumber()
+  @IsOptional()
+  tecnico2Id?: number;
+
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
-  referencia?: string;
+  tecnico2Externo?: string;
 
   @ApiPropertyOptional()
   @IsString()
@@ -189,12 +214,22 @@ export class UpdateWorkOrderDto {
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()
-  estadoOt?: string;
+  nodoOlt?: string;
 
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()
-  ayudante?: string;
+  equipoMarca?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  equipoModelo?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  equipoSerie?: string;
 
   @ApiPropertyOptional()
   @IsString()
@@ -202,12 +237,6 @@ export class UpdateWorkOrderDto {
   observaciones?: string;
 
   @ApiPropertyOptional()
-  @IsNumber()
   @IsOptional()
-  tecnicoId?: number;
-
-  @ApiPropertyOptional()
-  @IsNumber()
-  @IsOptional()
-  cantidadStb?: number;
+  materiales?: UpdateMaterialDto;
 }

@@ -11,68 +11,65 @@ import { WorkOrder } from '../work-orders/work-order.entity';
 
 @Entity('materiales_instalacion')
 export class Material {
-  @PrimaryGeneratedColumn('increment')
+  @PrimaryGeneratedColumn({ type: 'int' })
   id: number;
 
-  @Column({ default: 0 })
-  tensorDrop: number; // Cantidad de tensores
+  @Column({ type: 'int', default: 0, nullable: true })
+  cintaAcero: number;
 
-  @Column({ default: 0 })
-  cintaAcero: number; // Metros o tramos de cinta de acero
+  @Column({ type: 'int', default: 0, nullable: true })
+  anillasGuia: number;
 
-  @Column({ default: 0 })
-  anillasGuia: number; // Anillas guía
+  @Column({ type: 'int', default: 0, nullable: true })
+  adaptadorCajaNap: number;
 
-  @Column({ type: 'decimal', precision: 8, scale: 2, default: 0 })
-  cableDrop: number; // Metros de cable drop óptico (ej: 90, 87, 111, 150)
+  @Column({ type: 'int', default: 0, nullable: true })
+  tensorDrop: number;
 
-  @Column({ type: 'decimal', precision: 6, scale: 2, default: 0 })
-  cableCanal: number; // Metros de cable canal (ej: 3.50, 17.5, 1.50)
+  @Column({ type: 'decimal', precision: 8, scale: 2, default: 0, nullable: true })
+  cableDrop: number;
 
-  @Column({ default: 1 })
-  equiposRouter: number; // Router ONT (ZTE/Huawei)
+  @Column({ type: 'decimal', precision: 6, scale: 2, default: 0, nullable: true })
+  cableCanal: number;
 
-  @Column({ default: 0 })
-  grampas8mm: number; // Grampas 8mm (ej: 10, 19, 8, 25)
+  @Column({ type: 'decimal', precision: 6, scale: 2, default: 0, nullable: true })
+  cableUtp: number;
 
-  @Column({ default: 0 })
-  precintos: number; // Precintos plásticos
+  @Column({ type: 'int', default: 0, nullable: true })
+  grampas: number;
 
-  @Column({ default: 0 })
-  evillas: number; // Hebillas de acero
+  @Column({ type: 'int', default: 0, nullable: true })
+  precintos: number;
 
-  @Column({ default: 0 })
-  stbDecodificadores: number; // Cantidad de STB / Android TV instalados (ej: 1, 2)
+  @Column({ type: 'int', default: 0, nullable: true })
+  evillas: number;
 
-  @Column({ default: 0 })
-  conectorC1: number; // Conector mecánico / rápido C1
+  @Column({ type: 'int', default: 0, nullable: true })
+  cintaAislante: number;
 
-  @Column({ default: 0 })
-  conectorC2: number; // Conector C2
+  @Column({ type: 'int', default: 0, nullable: true })
+  stbDecodificadores: number;
 
-  @Column({ default: 0 })
-  conectorC3: number; // Conector C3
-
-  @Column({ default: 0 })
-  cintaAislante: number; // Rollos o tramos de aislante
-
-  @Column({ default: 0 })
+  @Column({ type: 'int', default: 1, nullable: true })
   rosetaOptica: number;
 
-  @Column({ default: 0 })
+  @Column({ type: 'int', default: 1, nullable: true })
+  patchCordScSc: number;
+
+  @Column({ type: 'int', default: 1, nullable: true })
+  adaptadorAcDc: number;
+
+  @Column({ type: 'int', default: 1, nullable: true })
+  patchCordUtp: number;
+
+  @Column({ type: 'int', default: 2, nullable: true })
   terminalSc: number;
 
-  @Column({ default: 0 })
-  patchCordSc: number;
-
-  @Column({ default: 1 })
-  adaptadorAc: number;
-
   @Column({ type: 'text', nullable: true })
-  observaciones: string;
+  observaciones: string | null;
 
-  @Column({ default: true })
-  isActive: boolean; // Eliminación lógica
+  @Column({ type: 'boolean', default: true, nullable: true })
+  isActive: boolean;
 
   @OneToOne(() => WorkOrder, (wo) => wo.material, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'workOrderId' })

@@ -1,7 +1,7 @@
 {
   "name": "sistema-codenet-ftth",
   "version": "1.0.0",
-  "description": "Sistema de Gestión, Control, Liquidación y Extracción IA de Órdenes de Trabajo FTTH para Contratistas Entel Bolivia (Cristhian Ernesto Paye Luna)",
+  "description": "Sistema de Gestión, Control y Liquidación de Órdenes de Trabajo FTTH para Contratistas Entel Bolivia (Cristhian Ernesto Paye Luna)",
   "scripts": {
     "start:backend": "npm --prefix backend run start:dev",
     "start:frontend": "npm --prefix frontend run dev",
@@ -20,8 +20,7 @@
     "react",
     "typeorm",
     "docker",
-    "kubernetes",
-    "ai-agent"
+    "kubernetes"
   ],
   "author": "Cristhian Ernesto Paye Luna",
   "license": "MIT"

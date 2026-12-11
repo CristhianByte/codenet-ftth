@@ -18,7 +18,7 @@ import {
   ForgotPasswordDto,
   ResetPasswordDto,
 } from './dto/auth.dto';
-import { JwtAuthGuard } from './guards';
+import { JwtAuthGuard, Public } from './guards';
 import { evaluatePasswordStrength } from './password-strength.util';
 
 @ApiTags('Autenticación y Seguridad')
@@ -29,6 +29,7 @@ export class AuthController {
     private captchaService: CaptchaService,
   ) {}
 
+  @Public()
   @Get('captcha')
   @ApiOperation({ summary: 'Obtener un nuevo desafío CAPTCHA para el inicio de sesión' })
   @ApiResponse({ status: 200, description: 'Desafío generado' })
@@ -36,6 +37,7 @@ export class AuthController {
     return this.captchaService.generateCaptcha();
   }
 
+  @Public()
   @Post('check-password-strength')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Evaluar fortaleza de contraseña (Débil, Intermedio, Fuerte)' })
@@ -43,17 +45,19 @@ export class AuthController {
     return evaluatePasswordStrength(password || '');
   }
 
+  @Public()
   @Post('register')
   @ApiOperation({ summary: 'Registrar un nuevo usuario con validación de contraseña encriptada' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
+  @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Iniciar sesión con validación de CAPTCHA y límite de 3 intentos' })
   login(@Body() dto: LoginDto, @Req() req: Request) {
-    const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+    const ip = (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
     const userAgent = req.headers['user-agent'] || 'Desconocido';
     return this.authService.login(dto, ip, userAgent);
   }
@@ -64,25 +68,27 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Cerrar sesión y registrar evento de salida en AccessLog' })
   logout(@Req() req: any) {
-    const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+    const ip = (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
     const userAgent = req.headers['user-agent'] || 'Desconocido';
     return this.authService.logout(req.user, ip, userAgent);
   }
 
+  @Public()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Solicitar código de recuperación de contraseña' })
   forgotPassword(@Body() dto: ForgotPasswordDto, @Req() req: Request) {
-    const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+    const ip = (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
     const userAgent = req.headers['user-agent'] || 'Desconocido';
     return this.authService.forgotPassword(dto, ip, userAgent);
   }
 
+  @Public()
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Restablecer contraseña usando código recibido' })
   resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {
-    const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+    const ip = (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
     const userAgent = req.headers['user-agent'] || 'Desconocido';
     return this.authService.resetPassword(dto, ip, userAgent);
   }
@@ -92,15 +98,6 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener datos del usuario actualmente autenticado' })
   getProfile(@Req() req: any) {
-    return {
-      id: req.user.id,
-      nombre: req.user.nombre,
-      apellidoPaterno: req.user.apellidoPaterno,
-      apellidoMaterno: req.user.apellidoMaterno,
-      username: req.user.username,
-      correo: req.user.correo,
-      telefono: req.user.telefono,
-      role: req.user.role,
-    };
+    return this.authService.perfilPlano(req.user);
   }
 }

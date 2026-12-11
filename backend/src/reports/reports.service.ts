@@ -2,218 +2,207 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { WorkOrder } from '../work-orders/work-order.entity';
+import { TariffsService } from '../tariffs/tariffs.service';
+
+interface Periodo {
+  year: number;
+  month: number;
+}
 
 @Injectable()
 export class ReportsService {
   constructor(
     @InjectRepository(WorkOrder)
     private workOrderRepo: Repository<WorkOrder>,
+    private tariffsService: TariffsService,
   ) {}
 
-  async getMonthlyReport(year?: number, month?: number, tecnicoId?: number) {
-    const currentYear = year || new Date().getFullYear();
-    const currentMonth = month !== undefined ? month : new Date().getMonth() + 1;
+  private resolvePeriodo(year?: number, month?: number): Periodo {
+    const ahora = new Date();
+    return {
+      year: Number.isFinite(year) ? (year as number) : ahora.getFullYear(),
+      month:
+        Number.isFinite(month) && (month as number) >= 1 && (month as number) <= 12
+          ? (month as number)
+          : ahora.getMonth() + 1,
+    };
+  }
 
+  private periodoDeOrden(orden: WorkOrder): Periodo | null {
+    const fecha = String(orden.fechaRecepcion || '');
+    const iso = fecha.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return { year: Number(iso[1]), month: Number(iso[2]) };
+    const local = fecha.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+    if (local) return { year: Number(local[3]), month: Number(local[2]) };
+    if (orden.createdAt) {
+      const creada = new Date(orden.createdAt);
+      if (!Number.isNaN(creada.getTime())) {
+        return { year: creada.getFullYear(), month: creada.getMonth() + 1 };
+      }
+    }
+    return null;
+  }
+
+  private async consultarOrdenes(tecnicoId?: number): Promise<WorkOrder[]> {
     const query = this.workOrderRepo
       .createQueryBuilder('wo')
       .leftJoinAndSelect('wo.tecnico', 'tecnico')
       .leftJoinAndSelect('wo.material', 'material')
-      .where('wo.isActive = :isActive', { isActive: true })
+      .where('wo.isActive = :activo', { activo: true })
       .orderBy('wo.fechaRecepcion', 'ASC');
+    if (tecnicoId) query.andWhere('wo.tecnicoId = :tecnicoId', { tecnicoId });
+    return query.getMany();
+  }
 
-    if (tecnicoId) {
-      query.andWhere('wo.tecnicoId = :tecnicoId', { tecnicoId });
-    }
-
-    const orders = await query.getMany();
+  async getMonthlyReport(year?: number, month?: number, tecnicoId?: number) {
+    const periodo = this.resolvePeriodo(year, month);
+    const tarifa = await this.tariffsService.getView();
+    const ordenes = (await this.consultarOrdenes(tecnicoId)).filter((o) => {
+      const p = this.periodoDeOrden(o);
+      return p?.year === periodo.year && p?.month === periodo.month;
+    });
 
     let totalBs = 0;
     let totalUsd = 0;
     let totalNuevas = 0;
     let totalConStb = 0;
     let totalSoloStb = 0;
-
     let totalDropM = 0;
+    let totalCanalM = 0;
+    let totalUtpM = 0;
     let totalTensores = 0;
     let totalGrampas = 0;
-    let totalCanalM = 0;
     let totalStb = 0;
-    let totalRouters = 0;
-    let totalPrecintos = 0;
-    let totalEvillas = 0;
+    let totalCintaAislante = 0;
 
-    const formattedOrders = orders.map((o, idx) => {
-      const bs = Number(o.precioTotalBs) || 0;
-      const usd = Number(o.precioTotalUsd) || 0;
+    const instalaciones = ordenes.map((o, indice) => {
+      const bs = Number(o.tarifaBs) || 0;
+      const usd = Number(o.tarifaUsd) || 0;
       totalBs += bs;
       totalUsd += usd;
+      if (o.tipoEvento === 'INSTALACION_CON_STB') totalConStb++;
+      else if (o.tipoEvento === 'ADICION_STB') totalSoloStb++;
+      else totalNuevas++;
 
-      if (o.tipoEvento === 'INSTALACION_CON_STB') {
-        totalConStb++;
-      } else if (o.tipoEvento === 'ADICION_STB') {
-        totalSoloStb++;
-      } else {
-        totalNuevas++;
-      }
-
-      const mat = o.material;
-      if (mat) {
-        totalDropM += Number(mat.cableDrop) || 0;
-        totalTensores += Number(mat.tensorDrop) || 0;
-        totalGrampas += Number(mat.grampas8mm) || 0;
-        totalCanalM += Number(mat.cableCanal) || 0;
-        totalStb += Number(mat.stbDecodificadores) || 0;
-        totalRouters += Number(mat.equiposRouter) || 0;
-        totalPrecintos += Number(mat.precintos) || 0;
-        totalEvillas += Number(mat.evillas) || 0;
+      const m = o.material;
+      if (m) {
+        totalDropM += Number(m.cableDrop) || 0;
+        totalCanalM += Number(m.cableCanal) || 0;
+        totalUtpM += Number(m.cableUtp) || 0;
+        totalTensores += Number(m.tensorDrop) || 0;
+        totalGrampas += Number(m.grampas) || 0;
+        totalStb += Number(m.stbDecodificadores) || 0;
+        totalCintaAislante += Number(m.cintaAislante) || 0;
       }
 
       return {
-        nro: idx + 1,
+        nro: indice + 1,
         id: o.id,
-        numSolicitud: o.numSolicitud,
+        numeroSolicitud: o.numeroSolicitud,
         nombreCliente: o.nombreCliente,
-        fecha: o.fechaRecepcion || o.createdAt.toISOString().split('T')[0],
+        fecha: o.fechaRecepcion,
         tipoEvento: o.tipoEvento,
         montoBs: bs,
         montoUsd: usd,
-        tecnico: o.tecnico ? `${o.tecnico.nombre} ${o.tecnico.apellidoPaterno}` : 'Jorge Sillo Paye',
-        ayudante: o.ayudante || 'NESTOR',
+        tecnico: o.tecnico?.name || 'Sin técnico',
+        tecnico2: o.tecnico2Externo || '',
         observaciones: o.observaciones || '',
-        materiales: mat
+        materiales: m
           ? {
-              tensorDrop: mat.tensorDrop,
-              cintaAcero: mat.cintaAcero,
-              anillasGuia: mat.anillasGuia,
-              cableDrop: mat.cableDrop,
-              cableCanal: mat.cableCanal,
-              equiposRouter: mat.equiposRouter,
-              grampas8mm: mat.grampas8mm,
-              precintos: mat.precintos,
-              evillas: mat.evillas,
-              stbDecodificadores: mat.stbDecodificadores,
-              conectorC1: mat.conectorC1,
-              conectorC2: mat.conectorC2,
-              conectorC3: mat.conectorC3,
-              cintaAislante: mat.cintaAislante,
+              cintaAcero: m.cintaAcero,
+              anillasGuia: m.anillasGuia,
+              adaptadorCajaNap: m.adaptadorCajaNap,
+              tensorDrop: m.tensorDrop,
+              cableDrop: m.cableDrop,
+              cableCanal: m.cableCanal,
+              cableUtp: m.cableUtp,
+              grampas: m.grampas,
+              precintos: m.precintos,
+              stbDecodificadores: m.stbDecodificadores,
+              rosetaOptica: m.rosetaOptica,
+              patchCordScSc: m.patchCordScSc,
+              adaptadorAcDc: m.adaptadorAcDc,
+              patchCordUtp: m.patchCordUtp,
+              terminalSc: m.terminalSc,
             }
           : null,
       };
     });
 
     return {
-      mes: currentMonth,
-      anio: currentYear,
-      contratista: 'JH7 SRL LPZ - CONTRATISTA ENTEL BOLIVIA',
+      mes: periodo.month,
+      anio: periodo.year,
+      contratista: 'CODENET FTTH - GESTIÓN Y CONTROL DE REDES',
+      tarifas: tarifa,
       resumenEconomico: {
-        totalInstalaciones: orders.length,
+        totalInstalaciones: ordenes.length,
         totalNuevas,
         totalConStb,
         totalSoloStb,
         totalBs: Number(totalBs.toFixed(2)),
         totalUsd: Number(totalUsd.toFixed(2)),
-        tipoCambio: '1 USD = 12 Bs',
       },
       resumenMateriales: {
         totalDropM: Number(totalDropM.toFixed(2)),
         totalCanalM: Number(totalCanalM.toFixed(2)),
+        totalUtpM: Number(totalUtpM.toFixed(2)),
         totalTensores,
         totalGrampas,
         totalStb,
-        totalRouters,
-        totalPrecintos,
-        totalEvillas,
+        totalCintaAislante,
       },
-      instalaciones: formattedOrders,
+      instalaciones,
     };
   }
 
-  async getStatistics() {
-    const orders = await this.workOrderRepo.find({
-      where: { isActive: true },
-      relations: { tecnico: true, material: true },
-    });
+  async getStatistics(year?: number, month?: number, todosLosMeses = false) {
+    const periodo = this.resolvePeriodo(year, month);
+    const tarifa = await this.tariffsService.getView();
+    const todas = await this.consultarOrdenes();
+    const ordenes = todosLosMeses
+      ? todas
+      : todas.filter((o) => {
+          const p = this.periodoDeOrden(o);
+          return p?.year === periodo.year && p?.month === periodo.month;
+        });
 
-    // 1. Tipos de Eventos
-    const eventCounts: Record<string, number> = {
+    const porTipo: Record<string, number> = {
       NUEVA_CONEXION: 0,
       INSTALACION_CON_STB: 0,
       ADICION_STB: 0,
       FALLA_RECLAMO: 0,
     };
-
-    let totalGananciasBs = 0;
-    let totalGananciasUsd = 0;
-
-    // 2. Consumo de Materiales
-    let totalCableDrop = 0;
-    let totalTensores = 0;
-    let totalGrampas = 0;
-    let totalPrecintos = 0;
-    let totalEvillas = 0;
-    let totalStb = 0;
-
-    // 3. Distribución por estados
-    const statusCounts: Record<string, number> = {
-      HOY: 0,
-      REZAGADA: 0,
+    const porEstado: Record<string, number> = {
+      FINALIZADO: 0,
+      EN_PROCESO: 0,
       FUTURA: 0,
-      COMPLETADA: 0,
-      PENDIENTE: 0,
     };
+    let totalBs = 0;
+    let totalUsd = 0;
+    let metrosFibra = 0;
 
-    orders.forEach((o) => {
-      totalGananciasBs += Number(o.precioTotalBs) || 0;
-      totalGananciasUsd += Number(o.precioTotalUsd) || 0;
+    for (const o of ordenes) {
+      if (porTipo[o.tipoEvento] !== undefined) porTipo[o.tipoEvento]++;
+      if (porEstado[o.estado] !== undefined) porEstado[o.estado]++;
+      totalBs += Number(o.tarifaBs) || 0;
+      totalUsd += Number(o.tarifaUsd) || 0;
+      metrosFibra += Number(o.material?.cableDrop) || 0;
+    }
 
-      if (eventCounts[o.tipoEvento] !== undefined) {
-        eventCounts[o.tipoEvento]++;
-      } else {
-        eventCounts[o.tipoEvento] = 1;
-      }
-
-      if (statusCounts[o.estadoOt] !== undefined) {
-        statusCounts[o.estadoOt]++;
-      } else {
-        statusCounts[o.estadoOt] = 1;
-      }
-
-      if (o.material) {
-        totalCableDrop += Number(o.material.cableDrop) || 0;
-        totalTensores += Number(o.material.tensorDrop) || 0;
-        totalGrampas += Number(o.material.grampas8mm) || 0;
-        totalPrecintos += Number(o.material.precintos) || 0;
-        totalEvillas += Number(o.material.evillas) || 0;
-        totalStb += Number(o.material.stbDecodificadores) || 0;
-      }
-    });
-
-    // Gráficos formateados para el frontend
     return {
+      mes: periodo.month,
+      anio: periodo.year,
+      todosLosMeses,
+      totalOrdenesHistorico: todas.length,
       kpis: {
-        totalOrdenes: orders.length,
-        totalGananciasBs: Number(totalGananciasBs.toFixed(2)),
-        totalGananciasUsd: Number(totalGananciasUsd.toFixed(2)),
-        totalMetrosFibra: Number(totalCableDrop.toFixed(2)),
+        totalOrdenes: ordenes.length,
+        totalGananciasBs: Number(totalBs.toFixed(2)),
+        totalGananciasUsd: Number(totalUsd.toFixed(2)),
+        totalMetrosFibra: Number(metrosFibra.toFixed(2)),
       },
-      graficoTiposInstalacion: [
-        { name: 'Nueva Conexión (160 Bs)', value: eventCounts['NUEVA_CONEXION'] || 0, color: '#326080' },
-        { name: 'Instalación + STB (180 Bs)', value: eventCounts['INSTALACION_CON_STB'] || 0, color: '#f58a3a' },
-        { name: 'Solo Adición STB (60 Bs)', value: eventCounts['ADICION_STB'] || 0, color: '#805232' },
-        { name: 'Falla / Reclamo (50 Bs)', value: eventCounts['FALLA_RECLAMO'] || 0, color: '#B5D2E6' },
-      ],
-      graficoMateriales: [
-        { material: 'Cable Drop (m)', cantidad: Math.round(totalCableDrop), color: '#326080' },
-        { material: 'Tensores', cantidad: totalTensores, color: '#f58a3a' },
-        { material: 'Grampas 8mm', cantidad: totalGrampas, color: '#B5D2E6' },
-        { material: 'Precintos', cantidad: totalPrecintos, color: '#805232' },
-        { material: 'Evillas Acero', cantidad: totalEvillas, color: '#64748b' },
-        { material: 'Decodificadores STB', cantidad: totalStb, color: '#ec4899' },
-      ],
-      graficoEstados: Object.entries(statusCounts).map(([status, count]) => ({
-        estado: status,
-        cantidad: count,
-      })),
+      tipos: Object.entries(porTipo).map(([tipo, cantidad]) => ({ tipo, cantidad })),
+      estados: Object.entries(porEstado).map(([estado, cantidad]) => ({ estado, cantidad })),
+      tarifas: tarifa,
     };
   }
 }

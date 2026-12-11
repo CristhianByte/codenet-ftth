@@ -9,7 +9,7 @@
 ---
 
 ## 🎯 1. Objetivo del Proyecto
-Desarrollar una solución integral multiplataforma (Web y Móvil) para la **gestión, control físico de materiales, liquidación económica automatizada y extracción mediante Agente Inteligente (IA)** de Órdenes de Trabajo (OT) FTTH para técnicos y supervisores de contratistas de instalación de internet y televisión de Entel en Bolivia.
+Desarrollar una solución integral multiplataforma (Web y Móvil) para la **gestión, control físico de materiales y liquidación económica automatizada** de Órdenes de Trabajo (OT) FTTH para técnicos y supervisores de contratistas de instalación de internet y televisión de Entel en Bolivia.
 
 ---
 
@@ -26,12 +26,11 @@ A las contratistas de telecomunicaciones (como JH7 SRL LPZ) no les conviene cont
 Los técnicos debían transcribir manualmente cada día en un cuaderno o en hojas de Excel todos los datos (solicitud, cliente, metros de drop, tensores, grampas, etc.) para cobrar a fin de mes, generando pérdida de tiempo y riesgo de errores de cálculo.
 
 ### Solución CodeNet FTTH
-1. **Agente Inteligente / Extractor IA de PDF:** Escanea el PDF oficial de la Orden de Trabajo de Entel y extrae automáticamente solicitud, cliente, dirección, caja NAP, puerto, OLT, marca ONT y calcula la tarifa en Bs y USD, precargando los materiales estimados.
-2. **Sumatoria Automática de Materiales:** Totalizador de metros de cable drop, cable canal, tensores, precintos, grampas, cinta de acero y decodificadores consumidos en el mes.
-3. **Módulo Almacén OYM:** Registro y activación de equipos Android TV y routers con captura de fotos y firma táctil de conformidad del cliente en pantalla.
-4. **Módulo MOA Digital:** Control de estados de órdenes de campo: *Hoy Día*, *Rezagados*, *Trabajos Futuros* y activación de LOID.
-5. **Planilla Mensual y Reporte PDF:** Generación descargable en un clic del informe de liquidación oficial en formato PDF y exportación en CSV/Excel.
-6. **Gráficos Estadísticos:** Analítica visual interactiva de rendimiento, ingresos acumulados y consumo de materiales.
+1. **Sumatoria Automática de Materiales:** Totalizador de metros de cable drop, cable canal, tensores, precintos, grampas, cinta de acero y decodificadores consumidos en el mes.
+2. **Módulo Almacén OYM:** Registro y activación de equipos Android TV y routers con captura de fotos y firma táctil de conformidad del cliente en pantalla.
+3. **Módulo MOA Digital:** Control de estados de órdenes de campo: *Hoy Día*, *Rezagados*, *Trabajos Futuros* y activación de LOID.
+4. **Planilla Mensual y Reporte PDF:** Generación descargable en un clic del informe de liquidación oficial en formato PDF y exportación en CSV/Excel.
+5. **Gráficos Estadísticos:** Analítica visual interactiva de rendimiento, ingresos acumulados y consumo de materiales.
 
 ---
 
@@ -52,13 +51,12 @@ Los técnicos debían transcribir manualmente cada día en un cuaderno o en hoja
 | 11 | **Bloqueo a 3 intentos fallidos** | ✅ | Bloqueo por 15 minutos al tercer fallo con temporizador regresivo visible. |
 | 12 | **Recuperación de contraseña** | ✅ | Flujo con PIN temporal de 6 dígitos con expiración y validación de seguridad. |
 | 13 | **Log de acceso (Usuario, IP, Evento, Browser, Fecha/Hora)** | ✅ | Entidad y auditoría `AccessLog` (Ingreso, Salida, Intento Fallido, Bloqueo). |
-| 14 | **Responsive para dispositivo móvil** | ✅ | Interfaz móvil táctil adaptada para técnicos en campo (firma táctil, escáner). |
+| 14 | **Responsive para dispositivo móvil** | ✅ | Interfaz móvil táctil adaptada para técnicos en campo (firma táctil). |
 | 15 | **Documentación API con Swagger / Scalar** | ✅ | Swagger UI completo en `http://localhost:3000/api/docs`. |
 | 16 | **Subir a GitHub + Enviar a Telegram** | ✅ | Módulo de integración con Bot API de Telegram y URL directa de compartición. |
 | 17 | **Despliegue en sitio gratuito** | ✅ | Guía e instrucciones para Vercel (Front), Render (Back) y Neon (Postgres). |
 | 18 | **Implementación sobre Docker** | ✅ | `Dockerfile` para backend, `Dockerfile` para frontend y `docker-compose.yml`. |
 | 19 | **Implementación sobre Kubernetes (K8s)** | ✅ | Carpeta `k8s/` con Namespace, Deployments, Services, ConfigMaps, Secrets e Ingress. |
-| 20 | **Agente Inteligente** | ✅ | Extractor IA heurístico y neuronal para leer PDFs de OT Entel. |
 
 ---
 

@@ -3,7 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Material } from './material.entity';
 import { WorkOrder } from '../work-orders/work-order.entity';
-import { UpdateMaterialDto } from './dto/material.dto';
+import { MATERIALES_DEFAULT, UpdateMaterialDto } from './dto/material.dto';
+import { UserRole } from '../users/user.entity';
+
+export interface UsuarioMateriales {
+  id: number;
+  role: UserRole | string;
+}
 
 @Injectable()
 export class MaterialsService {
@@ -19,9 +25,7 @@ export class MaterialsService {
       where: { workOrder: { id: workOrderId } },
       relations: { workOrder: true },
     });
-    if (!material) {
-      throw new NotFoundException(`Materiales para la OT ${workOrderId} no encontrados`);
-    }
+    if (!material) throw new NotFoundException(`Materiales de la OT ${workOrderId} no encontrados`);
     return material;
   }
 
@@ -29,80 +33,53 @@ export class MaterialsService {
     let material = await this.materialRepo.findOne({
       where: { workOrder: { id: workOrderId } },
     });
-
     if (!material) {
-      const workOrder = await this.workOrderRepo.findOne({ where: { id: workOrderId } });
-      if (!workOrder) {
-        throw new NotFoundException(`Orden de Trabajo ${workOrderId} no existe`);
-      }
-      material = this.materialRepo.create({ workOrder });
+      const orden = await this.workOrderRepo.findOne({ where: { id: workOrderId } });
+      if (!orden) throw new NotFoundException(`Orden ${workOrderId} no existe`);
+      material = this.materialRepo.create({ workOrder: orden });
     }
-
     Object.assign(material, dto);
     return this.materialRepo.save(material);
   }
 
-  // Sumado de materiales del mes (Punto 2 de la solución requerida)
-  async getMonthlySummary(year?: number, month?: number) {
-    const currentYear = year || new Date().getFullYear();
-    const currentMonth = month !== undefined ? month : new Date().getMonth() + 1;
+  /** Sumatoria real desde PostgreSQL, respetando rol y filtros de año/mes. */
+  async getMonthlySummary(
+    usuario: UsuarioMateriales,
+    anio?: number,
+    mes?: number,
+    tecnicoId?: number,
+  ) {
+    const ahora = new Date();
+    const anioActual = anio ?? ahora.getFullYear();
+    const mesActual = mes ?? ahora.getMonth() + 1;
 
-    const materials = await this.materialRepo
-      .createQueryBuilder('mat')
-      .innerJoinAndSelect('mat.workOrder', 'wo')
-      .where('wo.isActive = :isActive', { isActive: true })
-      .getMany();
+    const query = this.workOrderRepo
+      .createQueryBuilder('wo')
+      .leftJoinAndSelect('wo.material', 'material')
+      .where('wo.isActive = :activo', { activo: true });
+    if (usuario.role !== UserRole.ADMIN) {
+      query.andWhere('wo.tecnicoId = :uid', { uid: usuario.id });
+    } else if (tecnicoId) {
+      query.andWhere('wo.tecnicoId = :tid', { tid: tecnicoId });
+    }
+    if (anio) query.andWhere('EXTRACT(YEAR FROM wo.fechaRecepcion) = :anio', { anio });
+    if (mes) query.andWhere('EXTRACT(MONTH FROM wo.fechaRecepcion) = :mes', { mes });
 
-    const summary = {
-      year: currentYear,
-      month: currentMonth,
-      totalOrders: materials.length,
-      totales: {
-        tensorDrop: 0,
-        cintaAcero: 0,
-        anillasGuia: 0,
-        cableDropMetros: 0,
-        cableCanalMetros: 0,
-        equiposRouter: 0,
-        grampas8mm: 0,
-        precintos: 0,
-        evillas: 0,
-        stbDecodificadores: 0,
-        conectorC1: 0,
-        conectorC2: 0,
-        conectorC3: 0,
-        cintaAislante: 0,
-        rosetaOptica: 0,
-        terminalSc: 0,
-        patchCordSc: 0,
-        adaptadorAc: 0,
-      },
-    };
+    const ordenes = await query.getMany();
+    const totales: Record<string, number> = {};
+    for (const clave of Object.keys(MATERIALES_DEFAULT)) totales[clave] = 0;
 
-    materials.forEach((m) => {
-      summary.totales.tensorDrop += Number(m.tensorDrop) || 0;
-      summary.totales.cintaAcero += Number(m.cintaAcero) || 0;
-      summary.totales.anillasGuia += Number(m.anillasGuia) || 0;
-      summary.totales.cableDropMetros += Number(m.cableDrop) || 0;
-      summary.totales.cableCanalMetros += Number(m.cableCanal) || 0;
-      summary.totales.equiposRouter += Number(m.equiposRouter) || 0;
-      summary.totales.grampas8mm += Number(m.grampas8mm) || 0;
-      summary.totales.precintos += Number(m.precintos) || 0;
-      summary.totales.evillas += Number(m.evillas) || 0;
-      summary.totales.stbDecodificadores += Number(m.stbDecodificadores) || 0;
-      summary.totales.conectorC1 += Number(m.conectorC1) || 0;
-      summary.totales.conectorC2 += Number(m.conectorC2) || 0;
-      summary.totales.conectorC3 += Number(m.conectorC3) || 0;
-      summary.totales.cintaAislante += Number(m.cintaAislante) || 0;
-      summary.totales.rosetaOptica += Number(m.rosetaOptica) || 0;
-      summary.totales.terminalSc += Number(m.terminalSc) || 0;
-      summary.totales.patchCordSc += Number(m.patchCordSc) || 0;
-      summary.totales.adaptadorAc += Number(m.adaptadorAc) || 0;
-    });
+    for (const orden of ordenes) {
+      const mat = orden.material;
+      if (!mat) continue;
+      for (const clave of Object.keys(MATERIALES_DEFAULT)) {
+        totales[clave] += Number((mat as unknown as Record<string, number>)[clave]) || 0;
+      }
+    }
+    for (const clave of Object.keys(totales)) {
+      totales[clave] = Number(totales[clave].toFixed(2));
+    }
 
-    summary.totales.cableDropMetros = Number(summary.totales.cableDropMetros.toFixed(2));
-    summary.totales.cableCanalMetros = Number(summary.totales.cableCanalMetros.toFixed(2));
-
-    return summary;
+    return { anio: anioActual, mes: mesActual, totalOrdenes: ordenes.length, totales };
   }
 }

@@ -1,88 +1,73 @@
-import React from 'react';
-import { Menu, LogOut, Shield, Wifi, DollarSign, UserCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { Menu, LogOut, Sun, Moon, UserRound } from 'lucide-react';
+import { useApp } from '../context/appContext';
+import { ProfileModal } from './ProfileModal';
+import { Avatar } from './ui';
+import { Logo } from './Logo';
 
 interface NavbarProps {
-  user: any;
-  onLogout: () => void;
   onToggleMobileMenu: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({
-  user,
-  onLogout,
-  onToggleMobileMenu,
-}) => {
-  return (
-    <header className="sticky top-0 z-30 w-full bg-[#0b1320]/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-6 py-2.5 flex items-center justify-between">
-      {/* Lado Izquierdo: Menú Móvil y Logo */}
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onToggleMobileMenu}
-          className="lg:hidden p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg"
-          aria-label="Abrir Menú"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
+export const Navbar: React.FC<NavbarProps> = ({ onToggleMobileMenu }) => {
+  const { currentUser, tema, alternarTema, logout } = useApp();
+  const [perfilAbierto, setPerfilAbierto] = useState(false);
 
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#326080] to-[#f58a3a] flex items-center justify-center shadow-md">
-            <Wifi className="w-4 h-4 text-white" />
-          </div>
+  return (
+    <>
+      <header className="glass-header sticky top-0 z-30 w-full px-4 sm:px-6 py-2.5 flex items-center justify-between no-print">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={onToggleMobileMenu} className="gd-btn gd-btn-icon lg:hidden" aria-label="Abrir menú">
+            <Menu className="w-4 h-4" />
+          </button>
+          <Logo variante="icon" />
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-black text-lg tracking-tight text-white">
-                CODE<span className="text-[#f58a3a]">NET</span>
+              <span className="gd-titulo text-lg leading-none">
+                CODE<span className="gd-acento">NET</span>
               </span>
-              <span className="hidden sm:inline-block text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-sky-950/80 text-sky-400 border border-sky-800/60">
-                FTTH Entel
-              </span>
+              <span className="gd-chip hidden sm:inline-flex text-[9px]">FTTH System</span>
             </div>
-            <p className="text-[10px] text-slate-400 hidden sm:block">
-              JH7 SRL LPZ • Contratista de Telecomunicaciones
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Lado Derecho: Tasa de Cambio, Perfil y Logout */}
-      <div className="flex items-center gap-2 sm:gap-4">
-        {/* Píldora de Cotización Oficial (según documento: 1$ = 12 Bs) */}
-        <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs">
-          <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="text-slate-400 text-[11px]">Tipo de cambio:</span>
-          <span className="font-bold text-emerald-400 text-[11px]">1 USD = 12 Bs</span>
-        </div>
-
-        {/* Perfil del Usuario Autenticado */}
-        <div className="flex items-center gap-2.5 bg-slate-900/80 border border-slate-800 py-1 px-2.5 rounded-full">
-          <div className="w-7 h-7 rounded-full bg-[#326080] flex items-center justify-center text-white text-xs font-bold shadow-inner">
-            {user?.nombre?.charAt(0) || 'U'}
-          </div>
-          <div className="hidden sm:block text-left pr-1">
-            <p className="text-xs font-semibold text-white leading-tight">
-              {user?.nombre} {user?.apellidoPaterno}
-            </p>
-            <p className="text-[10px] text-orange-400 font-medium leading-none mt-0.5">
-              {user?.role === 'ADMIN'
-                ? 'Administrador'
-                : user?.role === 'SUPERVISOR'
-                ? 'Supervisor Entel'
-                : 'Técnico Instalador'}
-            </p>
+            <p className="gd-suave text-[10px] hidden sm:block">Gestión de redes y liquidaciones</p>
           </div>
         </div>
 
-        {/* Botón Salir */}
-        <button
-          type="button"
-          onClick={onLogout}
-          className="p-2 text-slate-400 hover:text-red-400 hover:bg-red-950/30 rounded-lg transition-colors"
-          title="Cerrar Sesión"
-        >
-          <LogOut className="w-4 h-4" />
-        </button>
-      </div>
-    </header>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={alternarTema}
+            className="gd-btn gd-btn-icon"
+            title={tema === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            aria-label="Cambiar tema"
+          >
+            {tema === 'dark' ? <Sun className="w-4 h-4 gd-dorado" /> : <Moon className="w-4 h-4 gd-acento" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPerfilAbierto(true)}
+            className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1 px-2.5 hover:border-sky-400/40 transition"
+            title="Mi perfil"
+          >
+            {currentUser && <Avatar perfil={currentUser} className="w-7 h-7" />}
+            <div className="hidden sm:block text-left">
+              <p className="gd-texto text-xs font-bold leading-tight">
+                {currentUser?.nombre} {currentUser?.apellidoPaterno}
+              </p>
+              <p className="gd-acento text-[10px] font-semibold leading-none mt-0.5">
+                {currentUser?.role === 'admin' ? 'Administrador' : 'Técnico'}
+              </p>
+            </div>
+            <UserRound className="w-3.5 h-3.5 gd-suave sm:hidden" />
+          </button>
+
+          <button type="button" onClick={() => void logout()} className="gd-btn gd-btn-icon gd-btn-danger" title="Cerrar sesión" aria-label="Cerrar sesión">
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {perfilAbierto && <ProfileModal onClose={() => setPerfilAbierto(false)} />}
+    </>
   );
 };

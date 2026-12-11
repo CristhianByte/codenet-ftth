@@ -1,39 +1,58 @@
-import { Controller, Get, Put, Body, Param, Query, UseGuards, ParseIntPipe } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
-import { MaterialsService } from './materials.service';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Put,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { MaterialsService, UsuarioMateriales } from './materials.service';
 import { UpdateMaterialDto } from './dto/material.dto';
-import { JwtAuthGuard } from '../auth/guards';
+import { JwtAuthGuard, RolesGuard, Roles } from '../auth/guards';
+import { UserRole } from '../users/user.entity';
+
+interface RequestConUsuario extends Request {
+  user: UsuarioMateriales;
+}
 
 @ApiTags('Materiales de Instalación')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.TECNICO)
 @ApiBearerAuth()
 @Controller('materials')
 export class MaterialsController {
   constructor(private readonly materialsService: MaterialsService) {}
 
   @Get('summary')
-  @ApiOperation({ summary: 'Sumatoria total de materiales utilizados en el mes' })
-  @ApiQuery({ name: 'year', required: false, type: Number })
-  @ApiQuery({ name: 'month', required: false, type: Number })
-  getSummary(@Query('year') year?: string, @Query('month') month?: string) {
+  @ApiOperation({ summary: 'Sumatoria real de materiales por año/mes y técnico' })
+  @ApiQuery({ name: 'anio', required: false, type: Number })
+  @ApiQuery({ name: 'mes', required: false, type: Number })
+  getSummary(
+    @Query('anio') anio?: string,
+    @Query('mes') mes?: string,
+    @Query('tecnicoId') tecnicoId?: string,
+    @Req() req?: RequestConUsuario,
+  ) {
     return this.materialsService.getMonthlySummary(
-      year ? parseInt(year, 10) : undefined,
-      month ? parseInt(month, 10) : undefined,
+      (req as RequestConUsuario).user,
+      anio ? Number(anio) : undefined,
+      mes ? Number(mes) : undefined,
+      tecnicoId ? Number(tecnicoId) : undefined,
     );
   }
 
   @Get('work-order/:id')
-  @ApiOperation({ summary: 'Obtener materiales de una orden de trabajo específica' })
   getByWorkOrder(@Param('id', ParseIntPipe) id: number) {
     return this.materialsService.findByWorkOrder(id);
   }
 
   @Put('work-order/:id')
-  @ApiOperation({ summary: 'Actualizar materiales consumidos en una orden de trabajo' })
-  updateByWorkOrder(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateMaterialDto,
-  ) {
+  updateByWorkOrder(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateMaterialDto) {
     return this.materialsService.updateByWorkOrder(id, dto);
   }
 }

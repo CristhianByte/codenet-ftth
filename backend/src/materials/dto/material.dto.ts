@@ -1,99 +1,45 @@
-import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
+const campo = (ejemplo: number) => ({ example: ejemplo });
+
 export class UpdateMaterialDto {
-  @ApiPropertyOptional({ example: 4 })
-  @IsNumber()
-  @IsOptional()
-  tensorDrop?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
-  @IsOptional()
-  cintaAcero?: number;
-
-  @ApiPropertyOptional({ example: 2 })
-  @IsNumber()
-  @IsOptional()
-  anillasGuia?: number;
-
-  @ApiPropertyOptional({ example: 90 })
-  @IsNumber()
-  @IsOptional()
-  cableDrop?: number;
-
-  @ApiPropertyOptional({ example: 3.5 })
-  @IsNumber()
-  @IsOptional()
-  cableCanal?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
-  @IsOptional()
-  equiposRouter?: number;
-
-  @ApiPropertyOptional({ example: 10 })
-  @IsNumber()
-  @IsOptional()
-  grampas8mm?: number;
-
-  @ApiPropertyOptional({ example: 5 })
-  @IsNumber()
-  @IsOptional()
-  precintos?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
-  @IsOptional()
-  evillas?: number;
-
-  @ApiPropertyOptional({ example: 0 })
-  @IsNumber()
-  @IsOptional()
-  stbDecodificadores?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
-  @IsOptional()
-  conectorC1?: number;
-
-  @ApiPropertyOptional({ example: 0 })
-  @IsNumber()
-  @IsOptional()
-  conectorC2?: number;
-
-  @ApiPropertyOptional({ example: 0 })
-  @IsNumber()
-  @IsOptional()
-  conectorC3?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
-  @IsOptional()
-  cintaAislante?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
-  @IsOptional()
-  rosetaOptica?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
-  @IsOptional()
-  terminalSc?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
-  @IsOptional()
-  patchCordSc?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsNumber()
-  @IsOptional()
-  adaptadorAc?: number;
-
-  @ApiPropertyOptional({ example: 'Materiales instalados según norma Entel' })
-  @IsString()
-  @IsOptional()
-  observaciones?: string;
+  @ApiPropertyOptional(campo(0)) @IsNumber() @Min(0) @IsOptional() cintaAcero?: number;
+  @ApiPropertyOptional(campo(0)) @IsNumber() @Min(0) @IsOptional() anillasGuia?: number;
+  @ApiPropertyOptional(campo(0)) @IsNumber() @Min(0) @IsOptional() adaptadorCajaNap?: number;
+  @ApiPropertyOptional(campo(4)) @IsNumber() @Min(0) @IsOptional() tensorDrop?: number;
+  @ApiPropertyOptional(campo(90)) @IsNumber() @Min(0) @IsOptional() cableDrop?: number;
+  @ApiPropertyOptional(campo(3.5)) @IsNumber() @Min(0) @IsOptional() cableCanal?: number;
+  @ApiPropertyOptional(campo(0)) @IsNumber() @Min(0) @IsOptional() cableUtp?: number;
+  @ApiPropertyOptional(campo(10)) @IsNumber() @Min(0) @IsOptional() grampas?: number;
+  @ApiPropertyOptional(campo(4)) @IsNumber() @Min(0) @IsOptional() precintos?: number;
+  @ApiPropertyOptional(campo(0)) @IsNumber() @Min(0) @IsOptional() evillas?: number;
+  @ApiPropertyOptional(campo(1)) @IsNumber() @Min(0) @IsOptional() cintaAislante?: number;
+  @ApiPropertyOptional(campo(0)) @IsNumber() @Min(0) @IsOptional() stbDecodificadores?: number;
+  @ApiPropertyOptional(campo(1)) @IsNumber() @Min(0) @IsOptional() rosetaOptica?: number;
+  @ApiPropertyOptional(campo(1)) @IsNumber() @Min(0) @IsOptional() patchCordScSc?: number;
+  @ApiPropertyOptional(campo(1)) @IsNumber() @Min(0) @IsOptional() adaptadorAcDc?: number;
+  @ApiPropertyOptional(campo(1)) @IsNumber() @Min(0) @IsOptional() patchCordUtp?: number;
+  @ApiPropertyOptional(campo(2)) @IsNumber() @Min(0) @IsOptional() terminalSc?: number;
+  @ApiPropertyOptional({ example: 'Materiales instalados según norma' }) @IsString() @IsOptional() observaciones?: string;
 }
+
+export const MATERIALES_DEFAULT: Record<string, number> = {
+  cintaAcero: 0,
+  anillasGuia: 0,
+  adaptadorCajaNap: 0,
+  tensorDrop: 0,
+  cableDrop: 0,
+  cableCanal: 0,
+  cableUtp: 0,
+  grampas: 0,
+  precintos: 0,
+  evillas: 0,
+  cintaAislante: 0,
+  stbDecodificadores: 0,
+  rosetaOptica: 1,
+  patchCordScSc: 1,
+  adaptadorAcDc: 1,
+  patchCordUtp: 1,
+  terminalSc: 2,
+};

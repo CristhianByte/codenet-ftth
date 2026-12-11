@@ -24,46 +24,34 @@ export enum DeviceStatus {
 
 @Entity('inventario_equipos')
 export class Device {
-  @PrimaryGeneratedColumn('increment')
+  @PrimaryGeneratedColumn({ type: 'int' })
   id: number;
 
-  @Column({ default: DeviceType.STB_ANDROID_TV })
+  @Column({ type: 'varchar', default: DeviceType.STB_ANDROID_TV, nullable: true })
   tipoEquipo: string;
 
-  @Column({ default: 'ZTE' })
-  marca: string; // ZTE, HUAWEI, SEI, SKYWORTH
+  @Column({ type: 'varchar', default: 'ZTE', nullable: true })
+  marca: string;
 
-  @Column({ default: 'B866V2' })
-  modelo: string; // F660, B866V2, etc.
+  @Column({ type: 'varchar', default: 'B866V2', nullable: true })
+  modelo: string;
 
-  @Column({ unique: true })
-  numeroSerie: string; // Ej: ZTEGC8492018
-
-  @Column({ type: 'varchar', nullable: true })
-  macAddress: string;
+  @Column({ type: 'varchar', unique: true, nullable: true })
+  numeroSerie: string | null;
 
   @Column({ type: 'varchar', nullable: true })
-  loid: string;
+  macAddress: string | null;
 
-  @Column({ default: DeviceStatus.ASIGNADO })
-  estado: string; // ASIGNADO, INSTALADO, DEFECTUOSO
+  @Column({ type: 'varchar', default: DeviceStatus.ASIGNADO, nullable: true })
+  estado: string;
 
   @Column({ type: 'varchar', nullable: true })
-  numSolicitud: string; // Nro de orden vinculada
-
-  @Column({ type: 'text', nullable: true })
-  fotoFrontal: string; // Base64 o URL foto frontal
-
-  @Column({ type: 'text', nullable: true })
-  fotoTrasera: string; // Base64 o URL foto posterior con serial
-
-  @Column({ type: 'text', nullable: true })
-  firmaCliente: string; // Base64 firma cliente
+  numSolicitud: string | null;
 
   @Column({ type: 'timestamp', nullable: true })
   fechaInstalacion: Date | null;
 
-  @Column({ default: true })
+  @Column({ type: 'boolean', default: true, nullable: true })
   isActive: boolean;
 
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })

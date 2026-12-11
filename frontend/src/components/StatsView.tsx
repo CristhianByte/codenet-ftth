@@ -1,143 +1,137 @@
-import React, { useState, useEffect } from 'react';
-import { BarChart3, TrendingUp, PieChart, Layers, HardDrive, RefreshCw } from 'lucide-react';
-import { api } from '../services/api';
+import React, { useMemo } from 'react';
+import { BarChart3, TrendingUp, PieChart, Users } from 'lucide-react';
+import { useApp } from '../context/appContext';
+import { formatoBs, formatoUsd, nombreMes, num, partesFecha } from '../utils/format';
+import { etiquetaTipoEvento, usdDeOrden } from '../utils/precios';
+import { coincideTecnico } from '../utils/ordenes';
+import { FiltrosBar } from './ui';
+import { nombreTecnico } from '../utils/nombres';
+
+const TIPOS = ['NUEVA_CONEXION', 'INSTALACION_CON_STB', 'ADICION_STB', 'FALLA_RECLAMO'] as const;
+
+const Barra: React.FC<{ etiqueta: string; valor: number; maximo: number; sufijo?: string }> = ({
+  etiqueta,
+  valor,
+  maximo,
+  sufijo = '',
+}) => (
+  <div className="mb-3">
+    <div className="flex justify-between text-xs mb-1">
+      <span className="gd-texto">{etiqueta}</span>
+      <span className="gd-acento font-bold">{valor}{sufijo}</span>
+    </div>
+    <div className="gd-barra">
+      <div style={{ width: `${maximo > 0 ? Math.max(3, (valor / maximo) * 100) : 0}%` }} />
+    </div>
+  </div>
+);
 
 export const StatsView: React.FC = () => {
-  const [stats, setStats] = useState<any | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { ordenesVisibles, perfiles, tecnicos, currentUser, esAdmin } = useApp();
 
-  const loadStats = async () => {
-    setLoading(true);
-    try {
-      const data = await api.getStatistics();
-      setStats(data);
-    } catch (err) {
-      console.error('Error al cargar estadísticas:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const datos = useMemo(() => {
+    const porTipo = TIPOS.map((tipo) => ({
+      tipo,
+      cantidad: ordenesVisibles.filter((o) => o.tipoEvento === tipo).length,
+      bs: ordenesVisibles.filter((o) => o.tipoEvento === tipo).reduce((s, o) => s + num(o.precioBs), 0),
+    }));
+    // Un técnico solo puede verse a sí mismo: nunca se calculan ni se muestran otras producciones.
+    const tecnicosVisibles = esAdmin
+      ? tecnicos
+      : tecnicos.filter((tecnico) => tecnico.id === currentUser?.id);
+    const porTecnico = tecnicosVisibles.map((tecnico) => {
+      const propias = ordenesVisibles.filter((o) => coincideTecnico(o, tecnico.id, perfiles));
+      return {
+        tecnico,
+        cantidad: propias.length,
+        bs: propias.reduce((s, o) => s + num(o.precioBs), 0),
+        usd: propias.reduce((s, o) => s + usdDeOrden(o, perfiles), 0),
+      };
+    });
+    const porMes = Array.from({ length: 12 }, (_, i) => ({
+      mes: i + 1,
+      cantidad: ordenesVisibles.filter((o) => partesFecha(o.fechaRecepcion).mes === i + 1).length,
+    }));
+    const totalBs = ordenesVisibles.reduce((s, o) => s + num(o.precioBs), 0);
+    const totalUsd = ordenesVisibles.reduce((s, o) => s + usdDeOrden(o, perfiles), 0);
+    return { porTipo, porTecnico, porMes, totalBs, totalUsd };
+  }, [ordenesVisibles, perfiles, tecnicos, currentUser, esAdmin]);
 
-  useEffect(() => {
-    loadStats();
-  }, []);
+  const maxTipo = Math.max(1, ...datos.porTipo.map((d) => d.cantidad));
+  const maxTecnico = Math.max(1, ...datos.porTecnico.map((d) => d.cantidad));
+  const maxMes = Math.max(1, ...datos.porMes.map((d) => d.cantidad));
 
   return (
-    <div className="space-y-6">
-      {/* Cabecera */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-            <BarChart3 className="w-6 h-6 text-[#f58a3a]" />
-            Gráficos y Métricas Estadísticas del Sistema
-          </h2>
-          <p className="text-xs text-slate-400">
-            Visualización analítica de rendimiento, producción económica e inventario de materiales
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={loadStats}
-          className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+    <div className="space-y-5">
+      <div>
+        <h2 className="gd-titulo text-2xl flex items-center gap-2">
+          <BarChart3 className="w-6 h-6 gd-acento" /> Gráficos Estadísticos
+        </h2>
+        <p className="gd-suave text-xs mt-1">Producción e ingresos del período seleccionado</p>
       </div>
 
-      {/* Grid de Gráficos */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Gráfico 1: Producción por Tipo de Evento / Instalación */}
-        <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-            <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-emerald-400" />
-                Instalaciones por Tipo de Conexión
-              </h3>
-              <p className="text-[11px] text-slate-400">Distribución de servicios ejecutados en campo</p>
-            </div>
-            <span className="text-xs font-bold text-emerald-400">
-              Total: {stats?.kpis?.totalOrdenes || 0} órdenes
-            </span>
-          </div>
+      <FiltrosBar />
 
-          <div className="space-y-3 mt-4">
-            {stats?.graficoTiposInstalacion?.map((item: any, i: number) => {
-              const maxVal = Math.max(...stats.graficoTiposInstalacion.map((t: any) => t.value), 1);
-              const pct = Math.round((item.value / maxVal) * 100);
-              return (
-                <div key={i} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-slate-300 font-semibold">{item.name}</span>
-                    <span className="text-white font-bold">{item.value} ({pct}%)</span>
-                  </div>
-                  <div className="w-full bg-slate-800/80 rounded-full h-3 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-700"
-                      style={{
-                        width: `${Math.max(pct, 5)}%`,
-                        backgroundColor: item.color,
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="glass-card p-5">
+          <h3 className="gd-titulo text-sm flex items-center gap-2 mb-4">
+            <PieChart className="w-4 h-4 gd-dorado" /> Órdenes por tipo de evento
+          </h3>
+          {datos.porTipo.map((fila) => (
+            <Barra
+              key={fila.tipo}
+              etiqueta={etiquetaTipoEvento(fila.tipo)}
+              valor={fila.cantidad}
+              maximo={maxTipo}
+            />
+          ))}
+          <div className="gd-divider my-3" />
+          {datos.porTipo.map((fila) => (
+            <div key={fila.tipo} className="flex justify-between text-xs py-0.5">
+              <span className="gd-suave">{etiquetaTipoEvento(fila.tipo)}</span>
+              <span className="gd-texto font-semibold">{formatoBs(fila.bs)}</span>
+            </div>
+          ))}
         </div>
 
-        {/* Gráfico 2: Consumo Físico de Materiales en Campo */}
-        <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-            <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <HardDrive className="w-4 h-4 text-sky-400" />
-                Consumo de Materiales Físicos en Campo
-              </h3>
-              <p className="text-[11px] text-slate-400">Métricas de tensores, cable drop, grampas y STBs</p>
-            </div>
-          </div>
-
-          <div className="space-y-3 mt-4">
-            {stats?.graficoMateriales?.map((mat: any, i: number) => {
-              const maxVal = Math.max(...stats.graficoMateriales.map((m: any) => m.cantidad), 1);
-              const pct = Math.round((mat.cantidad / maxVal) * 100);
-              return (
-                <div key={i} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-slate-300 font-semibold">{mat.material}</span>
-                    <span className="text-white font-bold">{mat.cantidad}</span>
-                  </div>
-                  <div className="w-full bg-slate-800/80 rounded-full h-3 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-700"
-                      style={{
-                        width: `${Math.max(pct, 5)}%`,
-                        backgroundColor: mat.color,
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        <div className="glass-card p-5">
+          <h3 className="gd-titulo text-sm flex items-center gap-2 mb-4">
+            <Users className="w-4 h-4 gd-acento" />
+            {esAdmin ? 'Producción por técnico' : 'Mi Producción del Período'}
+          </h3>
+          {datos.porTecnico.map((fila) => (
+            <Barra
+              key={fila.tecnico.id}
+              etiqueta={
+                esAdmin ? nombreTecnico(perfiles, fila.tecnico.id) : 'Mis órdenes del período'
+              }
+              valor={fila.cantidad}
+              maximo={maxTecnico}
+            />
+          ))}
+          {!esAdmin && (
+            <p className="gd-suave text-[10px] mt-1">
+              Privacidad activa: solo se muestran tus propias estadísticas.
+            </p>
+          )}
+          <div className="gd-divider my-3" />
+          <div className="flex justify-between text-xs"><span className="gd-suave">Total Bs</span><b className="gd-acento">{formatoBs(datos.totalBs)}</b></div>
+          <div className="flex justify-between text-xs mt-1"><span className="gd-suave">Total USD</span><b className="gd-dorado">{formatoUsd(datos.totalUsd)}</b></div>
         </div>
       </div>
 
-      {/* Gráfico 3: Estado de Órdenes de Trabajo (Completadas vs Pendientes) */}
-      <div className="glass-panel p-5 rounded-2xl border border-slate-800">
-        <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-          <Layers className="w-4 h-4 text-orange-400" />
-          Proporción de Cumplimiento de Órdenes MOA
+      <div className="glass-card p-5">
+        <h3 className="gd-titulo text-sm flex items-center gap-2 mb-4">
+          <TrendingUp className="w-4 h-4 gd-acento" /> Distribución mensual
         </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-          {stats?.graficoEstados?.map((st: any, i: number) => (
-            <div key={i} className="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
-              <span className="text-xs text-slate-400 block font-semibold mb-1">
-                {st.estado}
-              </span>
-              <span className="text-2xl font-black text-white">{st.cantidad}</span>
-              <span className="text-[10px] text-slate-500 block mt-1">órdenes asignadas</span>
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2">
+          {datos.porMes.map((fila) => (
+            <div key={fila.mes} className="rounded-xl border border-white/10 bg-white/5 p-2 text-center">
+              <div className="gd-etiqueta text-[9px]">{nombreMes(fila.mes).slice(0, 3)}</div>
+              <div className="gd-texto font-extrabold mt-1">{fila.cantidad}</div>
+              <div className="gd-barra mt-2">
+                <div style={{ width: `${maxMes > 0 ? (fila.cantidad / maxMes) * 100 : 0}%` }} />
+              </div>
             </div>
           ))}
         </div>

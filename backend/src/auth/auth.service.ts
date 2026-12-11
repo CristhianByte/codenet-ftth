@@ -1,9 +1,9 @@
 import {
-  Injectable,
-  UnauthorizedException,
   BadRequestException,
   ForbiddenException,
+  Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -20,6 +20,13 @@ import {
 } from './dto/auth.dto';
 import { evaluatePasswordStrength } from './password-strength.util';
 
+const ALIAS: Record<string, string> = {
+  nestor: 'nestor.tecnico',
+  cristian: 'cristhian.paye',
+  cristhian: 'cristhian.paye',
+  jorge: 'jorge.paye',
+};
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -32,241 +39,205 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const existing = await this.userRepository.findOne({
-      where: [{ username: dto.username }, ...(dto.correo ? [{ correo: dto.correo }] : [])],
+    const existe = await this.userRepository.findOne({
+      where: [{ username: dto.username }, ...(dto.correo ? [{ email: dto.correo }] : [])],
     });
-    if (existing) {
-      throw new BadRequestException('El nombre de usuario o correo ya se encuentra registrado');
-    }
+    if (existe) throw new BadRequestException('El usuario o correo ya está registrado');
 
-    // Validación de seguridad de contraseña
-    const analysis = evaluatePasswordStrength(dto.password);
-    if (analysis.strength === 'DEBIL') {
-      throw new BadRequestException({
-        message: 'La contraseña es demasiado débil.',
-        analysis,
-      });
+    const analisis = evaluatePasswordStrength(dto.password);
+    if (analisis.strength === 'DEBIL') {
+      throw new BadRequestException({ message: 'La contraseña es demasiado débil', analisis });
     }
-
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
 
     const user = this.userRepository.create({
-      nombre: dto.nombre,
-      apellidoPaterno: dto.apellidoPaterno,
-      apellidoMaterno: dto.apellidoMaterno || '',
+      name: `${dto.nombre} ${dto.apellidoPaterno || ''}`.trim(),
       username: dto.username,
-      correo: dto.correo || '',
-      telefono: dto.telefono || '',
-      password: hashedPassword,
-      role: dto.role || UserRole.TECNICO,
+      email: dto.correo || null,
+      phone: dto.telefono || null,
+      location: null,
+      avatarUrl: null,
+      password: await bcrypt.hash(dto.password, 10),
+      role: dto.role === UserRole.ADMIN ? UserRole.ADMIN : UserRole.TECNICO,
+      exchangeRate: 6.96,
+      failedAttempts: 0,
+      lockUntil: null,
+      resetCode: null,
+      resetCodeExpires: null,
+      isActive: true,
     });
-
-    const saved = await this.userRepository.save(user);
+    const guardado = await this.userRepository.save(user);
+    await this.logAccess(
+      guardado,
+      '127.0.0.1',
+      'Registro',
+      AccessEventType.REGISTRO_USUARIO,
+      `Nueva cuenta registrada: ${guardado.username}`,
+    );
 
     return {
       message: 'Usuario registrado con éxito',
-      user: {
-        id: saved.id,
-        nombre: saved.nombre,
-        apellidoPaterno: saved.apellidoPaterno,
-        username: saved.username,
-        role: saved.role,
-      },
-      passwordStrength: analysis.strength,
+      user: { id: guardado.id, username: guardado.username, role: guardado.role },
+      passwordStrength: analisis.strength,
     };
   }
 
   async login(dto: LoginDto, ip: string, userAgent: string) {
-    // 1. Validar CAPTCHA
-    const isValidCaptcha = this.captchaService.validateCaptcha(dto.captchaId, dto.captchaAnswer);
-    if (!isValidCaptcha) {
-      throw new BadRequestException('El código CAPTCHA es incorrecto o ha expirado. Intente nuevamente.');
+    if (!this.captchaService.validateCaptcha(dto.captchaId, dto.captchaAnswer)) {
+      throw new BadRequestException('Respuesta del CAPTCHA incorrecta');
     }
 
-    // 2. Buscar usuario
+    const identificado = (dto.username || '').trim().toLowerCase();
+    const usuario = ALIAS[identificado] || identificado;
     const user = await this.userRepository.findOne({
-      where: [{ username: dto.username }, { correo: dto.username }],
+      where: [
+        { username: usuario },
+        { email: identificado },
+      ],
     });
-
     if (!user) {
       await this.logAccess(null, ip, userAgent, AccessEventType.INTENTO_FALLIDO, `Usuario desconocido: ${dto.username}`);
-      throw new UnauthorizedException('Credenciales inválidas');
+      throw new UnauthorizedException('Credenciales incorrectas o usuario inactivo');
+    }
+    if (!user.isActive) {
+      throw new UnauthorizedException('Credenciales incorrectas o usuario inactivo');
     }
 
-    // 3. Verificar si está bloqueado por 3 intentos
-    const now = new Date();
-    if (user.lockUntil && user.lockUntil > now) {
-      const remainingSeconds = Math.ceil((user.lockUntil.getTime() - now.getTime()) / 1000);
-      const remainingMinutes = Math.ceil(remainingSeconds / 60);
-
-      await this.logAccess(
-        user,
-        ip,
-        userAgent,
-        AccessEventType.BLOQUEO_CUENTA,
-        `Intento de acceso durante bloqueo. Restan ${remainingMinutes} min.`,
-      );
-
+    const ahora = new Date();
+    if (user.lockUntil && user.lockUntil > ahora) {
+      const restantes = Math.ceil((user.lockUntil.getTime() - ahora.getTime()) / 1000);
       throw new ForbiddenException({
-        message: `Cuenta bloqueada por seguridad tras 3 intentos fallidos. Intente nuevamente en ${remainingMinutes} minuto(s) (${remainingSeconds} seg).`,
-        remainingSeconds,
+        message: `Sistema bloqueado por seguridad. Intente nuevamente en ${restantes}s`,
+        remainingSeconds: restantes,
         locked: true,
       });
     }
-
-    // Si ya pasó el tiempo de bloqueo, restablecer
-    if (user.lockUntil && user.lockUntil <= now) {
+    if (user.lockUntil && user.lockUntil <= ahora) {
       user.failedAttempts = 0;
       user.lockUntil = null;
-      await this.userRepository.save(user);
     }
 
-    // 4. Comparar contraseña encriptada
-    const isMatch = await bcrypt.compare(dto.password, user.password);
-
-    if (!isMatch) {
-      user.failedAttempts += 1;
-
+    const coincide = await bcrypt.compare(dto.password, user.password);
+    if (!coincide) {
+      user.failedAttempts = (user.failedAttempts || 0) + 1;
       if (user.failedAttempts >= 3) {
-        // Bloquear por 15 minutos
-        user.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+        user.lockUntil = new Date(Date.now() + 30 * 1000);
         await this.userRepository.save(user);
-
         await this.logAccess(
           user,
           ip,
           userAgent,
           AccessEventType.BLOQUEO_CUENTA,
-          'Cuenta bloqueada por alcanzar 3 intentos fallidos',
+          'Bloqueo de 30 s tras 3 intentos fallidos',
         );
-
         throw new ForbiddenException({
-          message: 'Ha superado el límite de 3 intentos fallidos. Su cuenta ha sido bloqueada temporalmente por 15 minutos.',
+          message: 'Sistema bloqueado por seguridad. Intente nuevamente en 30s',
+          remainingSeconds: 30,
           locked: true,
-          remainingSeconds: 900,
         });
       }
-
       await this.userRepository.save(user);
-      const remaining = 3 - user.failedAttempts;
-
       await this.logAccess(
         user,
         ip,
         userAgent,
         AccessEventType.INTENTO_FALLIDO,
-        `Contraseña incorrecta. Intento ${user.failedAttempts}/3`,
+        `Contraseña incorrecta (${user.failedAttempts}/3)`,
       );
-
-      throw new UnauthorizedException(`Credenciales inválidas. Intentos restantes antes del bloqueo: ${remaining}`);
+      throw new UnauthorizedException('Credenciales incorrectas o usuario inactivo');
     }
 
-    // 5. Login Exitoso: Limpiar contadores
     user.failedAttempts = 0;
     user.lockUntil = null;
     await this.userRepository.save(user);
-
-    // Registrar log de acceso
     await this.logAccess(user, ip, userAgent, AccessEventType.INGRESO, 'Inicio de sesión exitoso');
 
-    // Generar JWT Token
-    const payload = {
+    const accessToken = this.jwtService.sign({
       sub: user.id,
       username: user.username,
       role: user.role,
-      nombre: `${user.nombre} ${user.apellidoPaterno}`,
-    };
-    const accessToken = this.jwtService.sign(payload);
+      name: user.name,
+    });
 
     return {
       message: 'Inicio de sesión exitoso',
       accessToken,
-      user: {
-        id: user.id,
-        nombre: user.nombre,
-        apellidoPaterno: user.apellidoPaterno,
-        apellidoMaterno: user.apellidoMaterno,
-        username: user.username,
-        correo: user.correo,
-        role: user.role,
-      },
+      user: this.perfilPlano(user),
+    };
+  }
+
+  perfilPlano(user: User) {
+    const partes = (user.name || '').trim().split(/\s+/);
+    return {
+      id: user.id,
+      nombre: partes[0] || user.username,
+      apellidoPaterno: partes.slice(1).join(' ') || '',
+      username: user.username,
+      correo: user.email || '',
+      telefono: user.phone || '',
+      ubicacion: user.location || '',
+      role: user.role,
+      exchangeRate: Number(user.exchangeRate),
+      photo: user.avatarUrl || '',
+      activo: user.isActive,
     };
   }
 
   async logout(user: User, ip: string, userAgent: string) {
     if (user) {
-      await this.logAccess(user, ip, userAgent, AccessEventType.SALIDA, 'Cierre de sesión del usuario');
+      await this.logAccess(user, ip, userAgent, AccessEventType.SALIDA, 'Cierre de sesión');
     }
-    return { message: 'Sesión finalizada exitosamente' };
+    return { message: 'Sesión finalizada' };
   }
 
   async forgotPassword(dto: ForgotPasswordDto, ip: string, userAgent: string) {
+    const identificador = dto.identifier.trim().toLowerCase();
     const user = await this.userRepository.findOne({
-      where: [{ username: dto.identifier }, { correo: dto.identifier }],
+      where: [{ username: ALIAS[identificador] || identificador }, { email: identificador }],
     });
+    if (!user) throw new NotFoundException('No existe ese usuario o correo');
 
-    if (!user) {
-      throw new NotFoundException('No se encontró un usuario registrado con ese nombre de usuario o correo');
-    }
-
-    // Generar PIN de recuperación de 6 dígitos
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    user.resetToken = code;
-    user.resetTokenExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutos
-
+    const codigo = Math.floor(100000 + Math.random() * 900000).toString();
+    user.resetCode = codigo;
+    user.resetCodeExpires = new Date(Date.now() + 15 * 60 * 1000);
     await this.userRepository.save(user);
-
     await this.logAccess(
       user,
       ip,
       userAgent,
       AccessEventType.RECUPERACION_PASSWORD,
-      `Solicitud de recuperación de contraseña generada. Código enviado.`,
+      `Código de verificación generado para ${user.username}`,
     );
-
     return {
-      message: 'Se ha generado un código de recuperación válido por 15 minutos.',
-      code, // Para facilitar pruebas y calificación en entorno académico/demo
+      message: 'Código de 6 dígitos generado',
+      code: codigo,
       username: user.username,
       expiresInMinutes: 15,
     };
   }
 
   async resetPassword(dto: ResetPasswordDto, ip: string, userAgent: string) {
+    const identificador = dto.identifier.trim().toLowerCase();
     const user = await this.userRepository.findOne({
-      where: [{ username: dto.identifier }, { correo: dto.identifier }],
+      where: [{ username: ALIAS[identificador] || identificador }, { email: identificador }],
     });
-
-    if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    if (!user.resetCode || user.resetCode !== dto.code) {
+      throw new BadRequestException('El código de verificación es incorrecto');
+    }
+    if (!user.resetCodeExpires || user.resetCodeExpires < new Date()) {
+      throw new BadRequestException('El código expiró. Solicite uno nuevo.');
+    }
+    const analisis = evaluatePasswordStrength(dto.newPassword);
+    if (analisis.strength === 'DEBIL') {
+      throw new BadRequestException({ message: 'La contraseña es débil', analisis });
     }
 
-    if (!user.resetToken || user.resetToken !== dto.code) {
-      throw new BadRequestException('El código de recuperación es incorrecto');
-    }
-
-    if (!user.resetTokenExpires || user.resetTokenExpires < new Date()) {
-      throw new BadRequestException('El código de recuperación ha expirado. Solicite uno nuevo.');
-    }
-
-    // Evaluar fortaleza de nueva contraseña
-    const analysis = evaluatePasswordStrength(dto.newPassword);
-    if (analysis.strength === 'DEBIL') {
-      throw new BadRequestException({
-        message: 'La nueva contraseña es débil. Debe tener al menos 8 caracteres y combinar letras, números o símbolos.',
-        analysis,
-      });
-    }
-
-    // Actualizar clave y desbloquear usuario si estaba bloqueado
     user.password = await bcrypt.hash(dto.newPassword, 10);
-    user.resetToken = null;
-    user.resetTokenExpires = null;
+    user.resetCode = null;
+    user.resetCodeExpires = null;
     user.failedAttempts = 0;
     user.lockUntil = null;
-
     await this.userRepository.save(user);
-
     await this.logAccess(
       user,
       ip,
@@ -274,10 +245,7 @@ export class AuthService {
       AccessEventType.RECUPERACION_PASSWORD,
       'Contraseña restablecida exitosamente',
     );
-
-    return {
-      message: 'Contraseña restablecida exitosamente. Ahora puede iniciar sesión con su nueva clave.',
-    };
+    return { message: 'Contraseña actualizada. Ingrese con su nueva clave.' };
   }
 
   private async logAccess(
@@ -290,7 +258,7 @@ export class AuthService {
     const log = this.accessLogRepository.create({
       user,
       ipAddress: ip || '127.0.0.1',
-      browser: browser || 'Navegador Web',
+      browser: browser || 'Navegador',
       evento,
       detalles,
       usernameIntentado: user ? user.username : 'Desconocido',

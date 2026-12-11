@@ -1,178 +1,138 @@
-import React, { useState, useEffect } from 'react';
-import { Users, Lock, Unlock, ShieldAlert, CheckCircle, RefreshCw, UserX, UserCheck } from 'lucide-react';
-import { api } from '../services/api';
+import React, { useState } from 'react';
+import { Users, UserPlus, ToggleLeft, ToggleRight } from 'lucide-react';
+import { useApp } from '../context/appContext';
+import type { Role, UserProfile } from '../types';
+import { Avatar, Campo } from './ui';
 
 export const UsersView: React.FC = () => {
-  const [users, setUsers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const { perfiles, tecnicos, crearUsuario, alternarUsuario } = useApp();
+  const [nuevo, setNuevo] = useState({
+    nombre: '',
+    apellidoPaterno: '',
+    username: '',
+    correo: '',
+    telefono: '',
+    password: '',
+    role: 'tecnico' as Role,
+  });
+  const [mensaje, setMensaje] = useState('');
 
-  const loadUsers = async () => {
-    setLoading(true);
-    try {
-      const data = await api.getUsers();
-      setUsers(data || []);
-    } catch (err) {
-      console.error('Error al cargar usuarios:', err);
-    } finally {
-      setLoading(false);
+  const crear = (evento: React.FormEvent) => {
+    evento.preventDefault();
+    if (!nuevo.nombre.trim() || !nuevo.username.trim() || !nuevo.password.trim()) {
+      setMensaje('Complete nombre, usuario y contraseña.');
+      return;
     }
-  };
-
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  const handleUnlock = async (id: number, username: string) => {
-    try {
-      await api.unlockUser(id);
-      setActionMsg(`Cuenta ${username} desbloqueada exitosamente.`);
-      loadUsers();
-      setTimeout(() => setActionMsg(null), 3000);
-    } catch (err: any) {
-      alert(err.message || 'Error al desbloquear usuario');
+    if (perfiles.some((p) => p.username.toLowerCase() === nuevo.username.toLowerCase())) {
+      setMensaje('Ese usuario ya existe.');
+      return;
     }
-  };
-
-  const handleToggleActive = async (id: number) => {
-    try {
-      const res = await api.toggleUserActive(id);
-      setActionMsg(res.message);
-      loadUsers();
-      setTimeout(() => setActionMsg(null), 3000);
-    } catch (err: any) {
-      alert(err.message || 'Error al cambiar estado');
-    }
+    const perfil: UserProfile = {
+      id: `u-${Date.now()}`,
+      nombre: nuevo.nombre.trim(),
+      apellidoPaterno: nuevo.apellidoPaterno.trim(),
+      username: nuevo.username.trim(),
+      password: nuevo.password,
+      correo: nuevo.correo,
+      telefono: nuevo.telefono,
+      ubicacion: 'La Paz, Bolivia',
+      role: nuevo.role,
+      exchangeRate: 6.96,
+      activo: true,
+    };
+    crearUsuario(perfil);
+    setMensaje(`Usuario ${perfil.username} creado correctamente.`);
+    setNuevo({ nombre: '', apellidoPaterno: '', username: '', correo: '', telefono: '', password: '', role: 'tecnico' });
   };
 
   return (
-    <div className="space-y-6">
-      {/* Cabecera */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-            <Users className="w-6 h-6 text-[#f58a3a]" />
-            Gestión de Técnicos y Seguridad de Cuentas
-          </h2>
-          <p className="text-xs text-slate-400">
-            Administración de accesos, desbloqueo de usuarios con 3 intentos fallidos y control lógico
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={loadUsers}
-          className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+    <div className="space-y-5">
+      <div>
+        <h2 className="gd-titulo text-2xl flex items-center gap-2">
+          <Users className="w-6 h-6 gd-dorado" /> Gestión de Usuarios
+        </h2>
+        <p className="gd-suave text-xs mt-1">Administración de cuentas y roles (exclusivo del Administrador)</p>
       </div>
 
-      {actionMsg && (
-        <div className="p-3 bg-emerald-950/80 border border-emerald-500 rounded-xl text-emerald-300 text-xs flex items-center gap-2">
-          <CheckCircle className="w-4 h-4 text-emerald-400" />
-          <span>{actionMsg}</span>
-        </div>
-      )}
-
-      {/* Tabla de Usuarios */}
-      <div className="glass-panel rounded-2xl overflow-hidden border border-slate-800">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#0b1320] text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
+      <div className="glass-card overflow-hidden">
+        <div className="p-4 border-b border-white/10 gd-titulo text-sm">Usuarios registrados ({perfiles.length})</div>
+        <div className="overflow-x-auto gd-scroll">
+          <table className="gd-tabla">
+            <thead>
               <tr>
-                <th className="py-3 px-3">Técnico / Usuario</th>
-                <th className="py-3 px-3">Nombre Completo</th>
-                <th className="py-3 px-3">Rol</th>
-                <th className="py-3 px-3">Intentos Fallidos</th>
-                <th className="py-3 px-3">Estado de Bloqueo</th>
-                <th className="py-3 px-3">Estado Cuenta</th>
-                <th className="py-3 px-3 text-right">Acciones</th>
+                <th>Usuario</th><th>Nombre</th><th>Correo</th><th>Teléfono</th>
+                <th>Rol</th><th className="text-right">Cambio Bs/USD</th><th className="text-right no-print">Estado</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 font-sans">
-              {users.map((u) => {
-                const isLocked = u.lockUntil && new Date(u.lockUntil) > new Date();
-
-                return (
-                  <tr key={u.id} className="hover:bg-slate-800/40 transition-colors">
-                    <td className="py-3 px-3 font-mono font-bold text-[#ffb066]">
-                      {u.username}
-                      {u.correo && <div className="text-[10px] text-slate-400">{u.correo}</div>}
-                    </td>
-                    <td className="py-3 px-3 font-semibold text-white">
-                      {u.nombre} {u.apellidoPaterno} {u.apellidoMaterno || ''}
-                    </td>
-                    <td className="py-3 px-3">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 font-bold">
-                      <span className={u.failedAttempts >= 3 ? 'text-red-400 font-black' : 'text-slate-300'}>
-                        {u.failedAttempts} / 3
-                      </span>
-                    </td>
-                    <td className="py-3 px-3">
-                      {isLocked ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-950 text-red-300 border border-red-700 animate-pulse flex items-center gap-1 w-fit">
-                          <Lock className="w-3 h-3" />
-                          Bloqueado (3 Fallos)
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center gap-1 w-fit">
-                          <CheckCircle className="w-3 h-3" />
-                          Desbloqueado
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          u.isActive
-                            ? 'bg-sky-950 text-sky-400 border border-sky-800'
-                            : 'bg-slate-800 text-slate-400'
-                        }`}
-                      >
-                        {u.isActive ? 'Activo' : 'Inactivo (Lógico)'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {/* Botón Desbloquear */}
-                        {isLocked && (
-                          <button
-                            type="button"
-                            onClick={() => handleUnlock(u.id, u.username)}
-                            className="px-2.5 py-1 bg-amber-950/80 hover:bg-amber-900 text-amber-300 text-[11px] font-bold rounded-lg border border-amber-700 flex items-center gap-1"
-                            title="Desbloquear inmediatamente"
-                          >
-                            <Unlock className="w-3 h-3" />
-                            <span>Desbloquear</span>
-                          </button>
-                        )}
-
-                        {/* Botón Activar / Desactivar Lógico */}
-                        <button
-                          type="button"
-                          onClick={() => handleToggleActive(u.id)}
-                          className={`p-1.5 rounded-lg text-xs ${
-                            u.isActive
-                              ? 'bg-red-950/60 hover:bg-red-900 text-red-400'
-                              : 'bg-emerald-950/60 hover:bg-emerald-900 text-emerald-400'
-                          }`}
-                          title={u.isActive ? 'Desactivar lógicamente' : 'Activar cuenta'}
-                        >
-                          {u.isActive ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+            <tbody>
+              {perfiles.map((perfil) => (
+                <tr key={perfil.id}>
+                  <td className="flex items-center gap-2 font-semibold">
+                    <Avatar perfil={perfil} className="w-7 h-7" /> {perfil.username}
+                  </td>
+                  <td>{perfil.nombre} {perfil.apellidoPaterno}</td>
+                  <td className="gd-suave">{perfil.correo || '—'}</td>
+                  <td className="gd-suave">{perfil.telefono || '—'}</td>
+                  <td>
+                    <span className={`gd-chip ${perfil.role === 'admin' ? 'gd-chip-dorado' : 'gd-chip-azul'}`}>
+                      {perfil.role === 'admin' ? 'Administrador' : 'Técnico'}
+                    </span>
+                  </td>
+                  <td className="text-right">{perfil.role === 'tecnico' ? perfil.exchangeRate.toFixed(2) : '—'}</td>
+                  <td className="text-right no-print">
+                    <button
+                      type="button"
+                      onClick={() => alternarUsuario(perfil.id)}
+                      className={`gd-btn text-[11px] ${perfil.activo ? 'gd-chip-azul' : 'gd-chip-rojo'}`}
+                      title={perfil.activo ? 'Desactivar usuario' : 'Activar usuario'}
+                    >
+                      {perfil.activo ? <ToggleRight className="w-4 h-4" /> : <ToggleLeft className="w-4 h-4" />}
+                      {perfil.activo ? 'Activo' : 'Inactivo'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      <form onSubmit={crear} className="glass-card p-5 space-y-3">
+        <h3 className="gd-titulo text-sm flex items-center gap-2">
+          <UserPlus className="w-4 h-4 gd-acento" /> Crear usuario
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Campo etiqueta="Nombre" obligatorio>
+            <input className="gd-input" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Apellido">
+            <input className="gd-input" value={nuevo.apellidoPaterno} onChange={(e) => setNuevo({ ...nuevo, apellidoPaterno: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Usuario" obligatorio>
+            <input className="gd-input" value={nuevo.username} onChange={(e) => setNuevo({ ...nuevo, username: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Correo">
+            <input type="email" className="gd-input" value={nuevo.correo} onChange={(e) => setNuevo({ ...nuevo, correo: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Teléfono">
+            <input className="gd-input" value={nuevo.telefono} onChange={(e) => setNuevo({ ...nuevo, telefono: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Contraseña" obligatorio>
+            <input type="text" className="gd-input" value={nuevo.password} onChange={(e) => setNuevo({ ...nuevo, password: e.target.value })} />
+          </Campo>
+          <Campo etiqueta="Rol">
+            <select className="gd-select" value={nuevo.role} onChange={(e) => setNuevo({ ...nuevo, role: e.target.value as Role })}>
+              <option value="tecnico">Técnico</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </Campo>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="gd-suave text-[11px]">Técnicos registrados: {tecnicos.length} • cambio inicial 6.96 Bs/USD</span>
+          <button type="submit" className="gd-btn gd-btn-primary">Crear usuario</button>
+        </div>
+        {mensaje && <p className="gd-acento text-xs">{mensaje}</p>}
+      </form>
     </div>
   );
 };
