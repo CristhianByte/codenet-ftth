@@ -14,7 +14,7 @@ import type { EstadoOrden, Orden } from '../types';
 import { descargarCsv, formatoBs, formatoUsd, formatFecha, num } from '../utils/format';
 import { etiquetaEstado, etiquetaTipoEvento, usdDeOrden } from '../utils/precios';
 import { ConfirmModal, EstadoVacio, FiltrosBar } from './ui';
-import { nombreTecnico, nombreTecnico2 } from '../utils/nombres';
+import { formatearTecnicos } from '../utils/nombres';
 import { OrderDetailModal } from './OrderDetailModal';
 import { OrderForm } from './OrderForm';
 
@@ -58,7 +58,7 @@ export const WorkOrdersView: React.FC = () => {
           orden.numSolicitud,
           orden.nombreCliente,
           orden.idOt,
-          nombreTecnico(perfiles, orden.tecnicoId),
+          formatearTecnicos(perfiles, orden),
         ]
           .join(' ')
           .toLowerCase()
@@ -87,7 +87,7 @@ export const WorkOrdersView: React.FC = () => {
         'N° Solicitud', 'ID OT', 'Cliente', 'Teléfono',
         'Fecha recepción', 'Departamento', 'Provincia', 'Localidad', 'Dirección',
         'Tipo evento', 'Estado', 'Caja NAP', 'Puerto NAP', 'Nodo OLT',
-        'Marca ONT', 'Modelo ONT', 'Serie ONT', 'Técnico', 'Técnico 2',
+        'Marca ONT', 'Modelo ONT', 'Serie ONT', 'Técnico', 'Ayudante externo',
         'Cinta acero', 'Anillas guía', 'Adaptador caja NAP', 'Total Bs', 'Total USD', 'Observaciones',
       ],
       ...filtradas.map((o) => [
@@ -95,8 +95,8 @@ export const WorkOrdersView: React.FC = () => {
         formatFecha(o.fechaRecepcion), o.departamento, o.provincia, o.ciudadLocalidad, o.direccion,
         etiquetaTipoEvento(o.tipoEvento), etiquetaEstado(o.estadoOt), o.cajaNap, o.puertoNap, o.nodoOlt,
         o.equipoMarca, o.equipoModelo, o.equipoSerie,
-        nombreTecnico(perfiles, o.tecnicoId),
-        nombreTecnico2(perfiles, o.tecnico2Id, o.tecnico2Externo),
+        formatearTecnicos(perfiles, o),
+        o.tecnico2Externo?.trim() || '',
         num(o.materiales.cintaAcero), num(o.materiales.anillasGuia),
         num(o.materiales.adaptadorCajaNap), o.precioBs, usdDeOrden(o, perfiles), o.observaciones,
       ]),
@@ -186,12 +186,7 @@ export const WorkOrdersView: React.FC = () => {
                     <td className="whitespace-nowrap">{formatFecha(orden.fechaRecepcion)}</td>
                     <td className="whitespace-nowrap gd-suave">{etiquetaTipoEvento(orden.tipoEvento)}</td>
                     <td className="whitespace-nowrap">
-                      {nombreTecnico(perfiles, orden.tecnicoId)}
-                      {(orden.tecnico2Id || orden.tecnico2Externo) && (
-                        <span className="block gd-suave text-[10px]">
-                          + {nombreTecnico2(perfiles, orden.tecnico2Id, orden.tecnico2Externo)}
-                        </span>
-                      )}
+                      {formatearTecnicos(perfiles, orden)}
                     </td>
                     <td>
                       <select

@@ -5,7 +5,7 @@ import type { Orden } from '../types';
 import { descargarCsv, formatoBs, formatoUsd, formatFecha, num } from '../utils/format';
 import { etiquetaEstado, etiquetaTipoEvento } from '../utils/precios';
 import { Modal } from './ui';
-import { nombreTecnico, nombreTecnico2 } from '../utils/nombres';
+import { formatearTecnicos, nombreUsuario, nombreTecnico2 } from '../utils/nombres';
 
 const Dato: React.FC<{ etiqueta: string; valor?: string | number | null; ancho?: boolean }> = ({
   etiqueta,
@@ -66,7 +66,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({ orden, onClo
       ['Marca ONT', orden.equipoMarca],
       ['Modelo ONT', orden.equipoModelo],
       ['Serie ONT', orden.equipoSerie],
-      ['Técnico', nombreTecnico(perfiles, orden.tecnicoId)],
+      ['Técnico', formatearTecnicos(perfiles, orden)],
       ['Técnico 2', nombreTecnico2(perfiles, orden.tecnico2Id, orden.tecnico2Externo)],
       ['Cinta de acero', orden.materiales.cintaAcero],
       ['Anillas guía', orden.materiales.anillasGuia],
@@ -144,7 +144,8 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({ orden, onClo
       </Seccion>
 
       <Seccion titulo="Asignación y registro" icono={<Users className="w-4 h-4 gd-acento" />}>
-        <Dato etiqueta="Técnico responsable" valor={nombreTecnico(perfiles, orden.tecnicoId)} />
+        <Dato etiqueta="Técnicos asignados" valor={formatearTecnicos(perfiles, orden)} ancho />
+        <Dato etiqueta="Técnico responsable" valor={nombreUsuario(perfiles, orden.tecnicoId) || '—'} />
         <Dato
           etiqueta="Técnico 2"
           valor={nombreTecnico2(perfiles, orden.tecnico2Id, orden.tecnico2Externo)}

@@ -19,7 +19,7 @@ import {
 import { etiquetaTipoEvento, usdDeOrden } from '../utils/precios';
 import { coincideTecnico } from '../utils/ordenes';
 import { FiltrosBar } from './ui';
-import { nombreTecnico } from '../utils/nombres';
+import { formatearTecnicos } from '../utils/nombres';
 
 const TIPOS: TipoEvento[] = ['NUEVA_CONEXION', 'INSTALACION_CON_STB', 'ADICION_STB', 'FALLA_RECLAMO'];
 
@@ -68,7 +68,7 @@ export const ReportsView: React.FC = () => {
         'Solo STB', 'Falla / Reclamo', 'Total Bs', 'Tipo de cambio', 'Total USD',
       ],
       ...consolidado.map((fila) => [
-        nombreTecnico(perfiles, fila.tecnico.id),
+        formatearTecnicos(perfiles, { tecnicoId: fila.tecnico.id }),
         fila.ordenes,
         fila.completadas,
         ...fila.desglose.map((d) => d.cantidad),
@@ -173,7 +173,7 @@ export const ReportsView: React.FC = () => {
                   <td>{orden.nombreCliente}</td>
                   <td className="whitespace-nowrap">{formatFecha(orden.fechaRecepcion)}</td>
                   <td className="gd-suave">{etiquetaTipoEvento(orden.tipoEvento)}</td>
-                  <td className="whitespace-nowrap">{nombreTecnico(perfiles, orden.tecnicoId)}</td>
+                  <td className="whitespace-nowrap">{formatearTecnicos(perfiles, orden)}</td>
                   <td>{orden.estadoOt === 'FINALIZADO' ? <span className="gd-chip gd-chip-azul">Finalizado</span> : orden.estadoOt}</td>
                   <td className="gd-suave max-w-xs truncate" title={orden.observaciones || ''}>
                     {orden.observaciones?.trim() || '—'}
@@ -235,7 +235,7 @@ export const ReportsView: React.FC = () => {
                 {consolidado.map((fila) => (
                   <tr key={fila.tecnico.id}>
                     <td className="whitespace-nowrap font-semibold">
-                      {nombreTecnico(perfiles, fila.tecnico.id)}
+                      {formatearTecnicos(perfiles, { tecnicoId: fila.tecnico.id })}
                     </td>
                     <td className="text-right">{fila.ordenes}</td>
                     <td className="text-right"><span className="gd-chip gd-chip-azul">{fila.completadas}</span></td>

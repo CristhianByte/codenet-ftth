@@ -76,6 +76,13 @@ export class WorkOrder {
   @Column({ type: 'int', nullable: true })
   tecnicoId: number | null;
 
+  @ManyToOne(() => User, (user) => user.ordenesTecnico2, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'tecnico2Id' })
+  tecnico2: User | null;
+
   @Column({ type: 'int', nullable: true })
   tecnico2Id: number | null;
 

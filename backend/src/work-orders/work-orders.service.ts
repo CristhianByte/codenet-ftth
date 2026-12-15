@@ -20,6 +20,10 @@ export interface UsuarioSesion {
   username?: string;
 }
 
+/** ADMIN y SUPERVISOR gestionan todas las órdenes; TECNICO solo las suyas. */
+const esGestion = (role: UserRole | string): boolean =>
+  role === UserRole.ADMIN || role === UserRole.SUPERVISOR;
+
 export interface FiltrosOrdenes {
   search?: string;
   estado?: string;
@@ -81,7 +85,7 @@ export class WorkOrdersService {
       .createQueryBuilder('wo')
       .select('EXTRACT(YEAR FROM wo.fechaRecepcion)', 'anio')
       .where('wo.isActive = :activo', { activo: true });
-    if (usuario.role !== UserRole.ADMIN) {
+    if (!esGestion(usuario.role)) {
       query.andWhere('wo.tecnicoId = :uid', { uid: usuario.id });
     }
     const filas = await query.getRawMany<{ anio: string | number }>();
@@ -110,15 +114,22 @@ export class WorkOrdersService {
       throw new BadRequestException('El nombre del cliente es obligatorio');
     }
 
-    const esAdmin = usuario.role === UserRole.ADMIN;
-    const tecnicoId = esAdmin
-      ? dto.tecnicoId
-      : usuario.id;
+    const gestiona = esGestion(usuario.role);
+    const tecnicoId = gestiona ? dto.tecnicoId : usuario.id;
     if (!tecnicoId) {
       throw new BadRequestException('Debe asignar un técnico responsable');
     }
     const tecnico = await this.userRepo.findOne({ where: { id: tecnicoId } });
     if (!tecnico) throw new NotFoundException('Técnico no encontrado');
+
+    let tecnico2: User | null = null;
+    if (dto.tecnico2Id) {
+      tecnico2 = await this.userRepo.findOne({ where: { id: dto.tecnico2Id } });
+      if (!tecnico2) throw new NotFoundException('Técnico 2 no encontrado');
+      if (tecnico2.id === tecnico.id) {
+        throw new BadRequestException('Técnico 2 debe ser distinto al técnico responsable');
+      }
+    }
 
     const fechaRecepcion = normalizarFecha(dto.fechaRecepcion);
     // El correlativo siempre lo calcula el servidor, nunca el cliente.
@@ -142,9 +153,10 @@ export class WorkOrdersService {
       direccion: dto.direccion || null,
       tecnicoId,
       tecnico,
-      tecnico2Id: dto.tecnico2Id || null,
+      tecnico2,
+      tecnico2Id: tecnico2?.id ?? null,
       tecnico2Externo: dto.tecnico2Externo || null,
-      createdByAdmin: esAdmin,
+      createdByAdmin: gestiona,
       cajaNap: dto.cajaNap || null,
       puertoNap: dto.puertoNap || null,
       nodoOlt: dto.nodoOlt || null,
@@ -205,11 +217,12 @@ export class WorkOrdersService {
     const query = this.workOrderRepo
       .createQueryBuilder('wo')
       .leftJoinAndSelect('wo.tecnico', 'tecnico')
+      .leftJoinAndSelect('wo.tecnico2', 'tecnico2')
       .leftJoinAndSelect('wo.material', 'material')
       .orderBy('wo.fechaRecepcion', 'DESC')
       .addOrderBy('wo.id', 'DESC');
 
-    if (usuario.role !== UserRole.ADMIN) {
+    if (!esGestion(usuario.role)) {
       query.andWhere('wo.tecnicoId = :usuarioId', { usuarioId: usuario.id });
     } else if (tecnicoId) {
       query.andWhere('wo.tecnicoId = :tecnicoId', { tecnicoId });
@@ -240,10 +253,10 @@ export class WorkOrdersService {
   async findOne(id: number, usuario?: UsuarioSesion): Promise<WorkOrder> {
     const orden = await this.workOrderRepo.findOne({
       where: { id },
-      relations: { tecnico: true, material: true },
+      relations: { tecnico: true, tecnico2: true, material: true },
     });
     if (!orden) throw new NotFoundException(`Orden ${id} no encontrada`);
-    if (usuario && usuario.role !== UserRole.ADMIN && orden.tecnicoId !== usuario.id) {
+    if (usuario && !esGestion(usuario.role) && orden.tecnicoId !== usuario.id) {
       throw new ForbiddenException('No puede ver órdenes de otros técnicos');
     }
     return orden;
@@ -256,6 +269,22 @@ export class WorkOrdersService {
     const orden = await this.findOne(id, usuario);
     const { materiales, ...campos } = dto;
     Object.assign(orden, campos);
+
+    if (dto.tecnico2Id !== undefined) {
+      orden.tecnico2 = dto.tecnico2Id
+        ? await this.userRepo.findOne({ where: { id: dto.tecnico2Id } })
+        : null;
+      if (dto.tecnico2Id && !orden.tecnico2) {
+        throw new NotFoundException('Técnico 2 no encontrado');
+      }
+      if (orden.tecnico2 && orden.tecnico2.id === orden.tecnicoId) {
+        throw new BadRequestException('Técnico 2 debe ser distinto al técnico responsable');
+      }
+      orden.tecnico2Id = orden.tecnico2?.id ?? null;
+    }
+    if (dto.tecnico2Externo !== undefined) {
+      orden.tecnico2Externo = dto.tecnico2Externo?.trim() || null;
+    }
 
     if (dto.fechaRecepcion) orden.fechaRecepcion = normalizarFecha(dto.fechaRecepcion);
     if (dto.tipoEvento || dto.cantidadStb !== undefined) {

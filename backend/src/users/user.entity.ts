@@ -67,6 +67,9 @@ export class User {
   @OneToMany(() => WorkOrder, (wo) => wo.tecnico)
   ordenesTrabajo: WorkOrder[];
 
+  @OneToMany(() => WorkOrder, (wo) => wo.tecnico2)
+  ordenesTecnico2: WorkOrder[];
+
   @OneToMany(() => AccessLog, (log) => log.user)
   accessLogs: AccessLog[];
 

@@ -2,7 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { WorkOrder } from '../work-orders/work-order.entity';
+import { User } from '../users/user.entity';
 import { TariffsService } from '../tariffs/tariffs.service';
+
+/** Nombre legible del usuario registrado. */
+const nombreDe = (usuario?: User | null): string =>
+  usuario?.name?.trim() || usuario?.username?.trim() || '';
+
+/** Un mismo formato para pantalla, impresión y exportación. */
+export const formatearTecnicos = (orden: WorkOrder): string => {
+  const principal = nombreDe(orden.tecnico);
+  const segundo = nombreDe(orden.tecnico2) || orden.tecnico2Externo?.trim() || '';
+  if (!principal && !segundo) return 'Sin asignar';
+  return principal && segundo ? `${principal} / ${segundo}` : principal || segundo;
+};
 
 interface Periodo {
   year: number;
@@ -47,6 +60,7 @@ export class ReportsService {
     const query = this.workOrderRepo
       .createQueryBuilder('wo')
       .leftJoinAndSelect('wo.tecnico', 'tecnico')
+      .leftJoinAndSelect('wo.tecnico2', 'tecnico2')
       .leftJoinAndSelect('wo.material', 'material')
       .where('wo.isActive = :activo', { activo: true })
       .orderBy('wo.fechaRecepcion', 'ASC');
@@ -104,8 +118,9 @@ export class ReportsService {
         tipoEvento: o.tipoEvento,
         montoBs: bs,
         montoUsd: usd,
-        tecnico: o.tecnico?.name || 'Sin técnico',
-        tecnico2: o.tecnico2Externo || '',
+        tecnico: formatearTecnicos(o),
+        tecnicoPrincipal: nombreDe(o.tecnico),
+        tecnico2: nombreDe(o.tecnico2) || o.tecnico2Externo?.trim() || '',
         observaciones: o.observaciones || '',
         materiales: m
           ? {

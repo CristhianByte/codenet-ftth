@@ -5,7 +5,7 @@ import autoTable from 'jspdf-autotable';
 import { addLogoWatermark } from '../services/pdfWatermark';
 import type { Orden, UserProfile } from '../types';
 import { formatoBs, formatoUsd, formatFecha, nombreMes, textoPdf } from './format';
-import { nombreTecnico } from './nombres';
+import { formatearTecnicos } from './nombres';
 import { etiquetaTipoEvento, usdDeOrden } from './precios';
 
 type DocConTabla = jsPDF & { lastAutoTable?: { finalY: number } };
@@ -45,7 +45,7 @@ export const filasDetalle = (ordenes: Orden[], perfiles: UserProfile[]): (string
     orden.nombreCliente,
     formatFecha(orden.fechaRecepcion),
     etiquetaTipoEvento(orden.tipoEvento),
-    nombreTecnico(perfiles, orden.tecnicoId),
+    formatearTecnicos(perfiles, orden),
     orden.estadoOt,
     orden.observaciones?.trim() || '—',
     Number(orden.precioBs || 0),
@@ -90,7 +90,7 @@ export const generarPdfLiquidacion = async (
         'Solo STB', 'Falla/Reclamo', 'Total Bs', 'Cambio', 'Total USD',
       ]],
       body: datos.consolidado.map((fila) => [
-        textoPdf(nombreTecnico(datos.perfiles, fila.tecnicoId)),
+        textoPdf(formatearTecnicos(datos.perfiles, { tecnicoId: fila.tecnicoId })),
         fila.ordenes,
         fila.completadas,
         ...fila.desglose.map((d) => d.cantidad),

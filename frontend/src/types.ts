@@ -80,6 +80,9 @@ export interface Orden {
   tecnico2Id: string;
   /** Nombre del ayudante externo cuando Técnico 2 = "Otro". */
   tecnico2Externo: string;
+  /** Nombres resueltos por el backend (respaldo cuando el perfil no está en memoria). */
+  tecnicoNombre?: string;
+  tecnico2Nombre?: string;
   createdByAdmin: boolean;
   observaciones: string;
   materiales: Materiales;

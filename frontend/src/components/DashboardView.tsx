@@ -13,7 +13,7 @@ import {
 import { useApp } from '../context/appContext';
 import type { NavigationTab } from './Sidebar';
 import { FiltrosBar, EstadoVacio } from './ui';
-import { nombreTecnico } from '../utils/nombres';
+import { formatearTecnicos } from '../utils/nombres';
 import { formatoBs, formatoUsd, formatFecha } from '../utils/format';
 import { etiquetaEstado, usdDeOrden } from '../utils/precios';
 
@@ -117,7 +117,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                       <td className="font-semibold">{orden.numSolicitud}</td>
                       <td>{orden.nombreCliente}</td>
                       <td>{formatFecha(orden.fechaRecepcion)}</td>
-                      <td>{nombreTecnico(perfiles, orden.tecnicoId)}</td>
+                      <td>{formatearTecnicos(perfiles, orden)}</td>
                       <td><span className="gd-chip gd-chip-azul">{etiquetaEstado(orden.estadoOt)}</span></td>
                       <td className="text-right gd-acento font-bold">{formatoBs(orden.precioBs)}</td>
                     </tr>

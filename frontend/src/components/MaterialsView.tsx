@@ -7,7 +7,7 @@ import { descargarCsv, formatFecha, num } from '../utils/format';
 type ClaveMaterial = Exclude<keyof Materiales, 'kit' | 'observaciones'>;
 type ClaveKit = keyof KitEstandar;
 import { EstadoVacio, FiltrosBar } from './ui';
-import { nombreTecnico } from '../utils/nombres';
+import { formatearTecnicos } from '../utils/nombres';
 
 const COLUMNAS: { clave: string; etiqueta: string }[] = [
   { clave: 'cintaAcero', etiqueta: 'Cinta de acero' },
@@ -60,7 +60,7 @@ export const MaterialsView: React.FC = () => {
       ...ordenesVisibles.map((o) => [
         o.numSolicitud,
         formatFecha(o.fechaRecepcion),
-        nombreTecnico(perfiles, o.tecnicoId),
+        formatearTecnicos(perfiles, o),
         ...COLUMNAS.map((c) => num(o.materiales[c.clave as ClaveMaterial])),
         ...KIT_COLUMNAS.map((c) => num(o.materiales.kit[c.clave as ClaveKit])),
         o.materiales.observaciones || o.observaciones,
@@ -128,7 +128,7 @@ export const MaterialsView: React.FC = () => {
                   <tr key={o.id}>
                     <td className="font-bold whitespace-nowrap">{o.numSolicitud}</td>
                     <td className="whitespace-nowrap">{formatFecha(o.fechaRecepcion)}</td>
-                    <td className="whitespace-nowrap">{nombreTecnico(perfiles, o.tecnicoId)}</td>
+                    <td className="whitespace-nowrap">{formatearTecnicos(perfiles, o)}</td>
                     {COLUMNAS.map((c) => (
                       <td key={c.clave} className="text-right">{num(o.materiales[c.clave as ClaveMaterial])}</td>
                     ))}

@@ -97,6 +97,8 @@ interface ApiOrden {
   tecnicoId: number | null;
   tecnico2Id: number | null;
   tecnico2Externo: string | null;
+  tecnico?: { name?: string; username?: string } | null;
+  tecnico2?: { name?: string; username?: string } | null;
   createdByAdmin: boolean;
   cajaNap: string | null;
   puertoNap: string | null;
@@ -269,6 +271,8 @@ export const mapOrden = (o: ApiOrden): Orden => ({
   tecnicoId: String(o.tecnicoId || ''),
   tecnico2Id: String(o.tecnico2Id || ''),
   tecnico2Externo: s(o.tecnico2Externo),
+  tecnicoNombre: s(o.tecnico?.name) || undefined,
+  tecnico2Nombre: s(o.tecnico2?.name) || undefined,
   createdByAdmin: Boolean(o.createdByAdmin),
   observaciones: s(o.observaciones),
   materiales: mapMateriales(o.material),

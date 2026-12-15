@@ -23,7 +23,7 @@ export class MaterialsService {
   async findByWorkOrder(workOrderId: number): Promise<Material> {
     const material = await this.materialRepo.findOne({
       where: { workOrder: { id: workOrderId } },
-      relations: { workOrder: true },
+      relations: { workOrder: { tecnico: true, tecnico2: true } },
     });
     if (!material) throw new NotFoundException(`Materiales de la OT ${workOrderId} no encontrados`);
     return material;
@@ -56,8 +56,10 @@ export class MaterialsService {
     const query = this.workOrderRepo
       .createQueryBuilder('wo')
       .leftJoinAndSelect('wo.material', 'material')
+      .leftJoinAndSelect('wo.tecnico', 'tecnico')
+      .leftJoinAndSelect('wo.tecnico2', 'tecnico2')
       .where('wo.isActive = :activo', { activo: true });
-    if (usuario.role !== UserRole.ADMIN) {
+    if (usuario.role !== UserRole.ADMIN && usuario.role !== UserRole.SUPERVISOR) {
       query.andWhere('wo.tecnicoId = :uid', { uid: usuario.id });
     } else if (tecnicoId) {
       query.andWhere('wo.tecnicoId = :tid', { tid: tecnicoId });

@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Save, X, Boxes, MapPin, Users, HardDrive, Wallet, Info, ChevronDown, ChevronUp, CalendarDays } from 'lucide-react';
 import { useApp } from '../context/appContext';
 import { materialesFormVacios, ordenVacia } from '../utils/formulario';
-import type { EstadoOrden, Materiales, Orden, OrderFormValues, TipoEvento } from '../types';
+import type { EstadoOrden, Materiales, Orden, OrderFormValues, TipoEvento, UserProfile } from '../types';
 import { formatoBs, formatoUsd, formatFecha, hoyISO, num } from '../utils/format';
-import { apiOrdenes } from '../services/api';
+import { apiOrdenes, apiUsuarios } from '../services/api';
 import { calcularPrecio } from '../utils/precios';
 import { idUnico, nombreTecnico } from '../utils/nombres';
 import { Campo, Modal } from './ui';
@@ -68,7 +68,26 @@ const fechaTextoAIso = (texto: string): string => {
 export const OrderForm: React.FC<OrderFormProps> = ({ orden, onClose }) => {
   const { currentUser, tecnicos, tarifas, guardarOrden, esAdmin } = useApp();
 
-  const inicialTecnico = orden?.tecnicoId || (esAdmin ? tecnicos[0]?.id || '' : currentUser?.id || '');
+  // Los mismos técnicos registrados alimentan "Técnico responsable" y "Técnico 2".
+  const [tecnicosRemotos, setTecnicosRemotos] = useState<UserProfile[]>([]);
+  useEffect(() => {
+    let activo = true;
+    const temporizador = window.setTimeout(async () => {
+      try {
+        const lista = await apiUsuarios.tecnicos();
+        if (activo) setTecnicosRemotos(lista);
+      } catch {
+        // Se conserva la lista del contexto si falla la consulta.
+      }
+    }, 0);
+    return () => {
+      activo = false;
+      window.clearTimeout(temporizador);
+    };
+  }, []);
+  const listaTecnicos = tecnicosRemotos.length > 0 ? tecnicosRemotos : tecnicos;
+
+  const inicialTecnico = orden?.tecnicoId || (esAdmin ? listaTecnicos[0]?.id || '' : currentUser?.id || '');
   const inicialFecha = orden?.fechaRecepcion || hoyISO();
 
   const [form, setForm] = useState<OrderFormValues>(() => {
@@ -171,6 +190,9 @@ export const OrderForm: React.FC<OrderFormProps> = ({ orden, onClose }) => {
     setError('');
     setForm((previo) => {
       const siguiente: OrderFormValues = { ...previo, [clave]: valor };
+      if (clave === 'tecnicoId' && previo.tecnico2Id && previo.tecnico2Id === valor) {
+        siguiente.tecnico2Id = '';
+      }
       if (clave === 'tipoEvento' && !permiteStb(valor as TipoEvento)) {
         siguiente.cantidadStb = '0';
       }
@@ -228,7 +250,7 @@ export const OrderForm: React.FC<OrderFormProps> = ({ orden, onClose }) => {
     }));
   };
 
-  const tecnicoAsignado = tecnicos.find((t) => t.id === form.tecnicoId);
+  const tecnicoAsignado = listaTecnicos.find((t) => t.id === form.tecnicoId);
   const tipoCambio = tecnicoAsignado?.exchangeRate || currentUser?.exchangeRate || 6.96;
   const precio = calcularPrecio(form.tipoEvento, form.cantidadStb, tarifas, tipoCambio);
   const stbHabilitado = permiteStb(form.tipoEvento);
@@ -523,7 +545,10 @@ export const OrderForm: React.FC<OrderFormProps> = ({ orden, onClose }) => {
                 onChange={(e) => cambiar('tecnicoId', e.target.value)}
               >
                 <option value="">Seleccione un técnico</option>
-                {(esAdmin ? tecnicos : tecnicos.filter((t) => t.id === currentUser?.id)).map((t) => (
+                {(esAdmin
+                  ? listaTecnicos
+                  : listaTecnicos.filter((t) => t.id === currentUser?.id)
+                ).map((t) => (
                   <option key={t.id} value={t.id}>{nombreTecnico([t], t.id)}</option>
                 ))}
               </select>
@@ -535,8 +560,8 @@ export const OrderForm: React.FC<OrderFormProps> = ({ orden, onClose }) => {
                 onChange={(e) => cambiarTecnico2(e.target.value)}
               >
                 <option value="">Sin Técnico 2</option>
-                {tecnicos
-                  .filter((t) => t.activo && t.id !== form.tecnicoId)
+                {listaTecnicos
+                  .filter((t) => t.activo !== false && t.id !== form.tecnicoId)
                   .map((t) => (
                     <option key={t.id} value={t.id}>{nombreTecnico([t], t.id)}</option>
                   ))}
