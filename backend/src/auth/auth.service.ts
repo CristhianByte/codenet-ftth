@@ -105,7 +105,7 @@ export class AuthService {
     );
 
     return {
-      message: 'Usuario registrado con éxito',
+      message: '¡Cuenta creada con éxito! Ya puedes ingresar con tus datos.',
       user: { id: guardado.id, username: guardado.username, role: guardado.role },
       passwordStrength: analisis.strength,
     };

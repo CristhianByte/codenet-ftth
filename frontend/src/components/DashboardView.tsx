@@ -78,7 +78,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      <FiltrosBar />
+      <FiltrosBar periodoInicial="todos" />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Kpi titulo="Órdenes visibles" valor={String(ordenesVisibles.length)} icono={<ClipboardList className="w-6 h-6" />} />

@@ -89,7 +89,7 @@ export const MaterialsView: React.FC = () => {
         </div>
       </div>
 
-      <FiltrosBar />
+      <FiltrosBar periodoInicial="actual" />
 
       <div className="glass-card p-5">
         <h3 className="gd-titulo text-sm flex items-center gap-2 mb-4">

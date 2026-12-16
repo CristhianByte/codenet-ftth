@@ -82,12 +82,28 @@ export const Campo: React.FC<{
 );
 
 /** Filtro global por técnico, año y mes (el técnico no filtra por técnico). */
-export const FiltrosBar: React.FC<{ onChange?: () => void }> = ({ onChange }) => {
+export const FiltrosBar: React.FC<{
+  onChange?: () => void;
+  /** "actual" = año/mes del sistema; "todos" = histórico completo (Dashboard). */
+  periodoInicial?: 'actual' | 'todos';
+}> = ({ onChange, periodoInicial = 'todos' }) => {
   const { tecnicos, aniosDisponibles, filtros, setFiltros, esAdmin } = useApp();
   const meses = Array.from({ length: 12 }, (_, i) => i + 1);
-  const anios = Array.from(
-    new Set([new Date().getFullYear(), ...aniosDisponibles]),
-  ).sort((a, b) => b - a);
+  const ahora = new Date();
+  const anioActual = ahora.getFullYear();
+  const mesActual = String(ahora.getMonth() + 1).padStart(2, '0');
+  const anios = Array.from(new Set([anioActual, ...aniosDisponibles])).sort((a, b) => b - a);
+
+  useEffect(() => {
+    const temporizador = window.setTimeout(() => {
+      setFiltros((previo) => ({
+        ...previo,
+        anio: periodoInicial === 'actual' ? String(anioActual) : 'todos',
+        mes: periodoInicial === 'actual' ? mesActual : 'todos',
+      }));
+    }, 0);
+    return () => window.clearTimeout(temporizador);
+  }, [periodoInicial, anioActual, mesActual, setFiltros]);
 
   return (
     <div className="glass-panel no-print px-3 py-2.5 mb-5 flex flex-wrap items-center gap-3">

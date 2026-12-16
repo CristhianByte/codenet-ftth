@@ -205,7 +205,7 @@ export const StatsView: React.FC = () => {
         <p className="gd-suave text-xs mt-1">Producción e ingresos del período seleccionado</p>
       </div>
 
-      <FiltrosBar />
+      <FiltrosBar periodoInicial="actual" />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="glass-card p-5">

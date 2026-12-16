@@ -125,7 +125,7 @@ export const ReportsView: React.FC = () => {
         </div>
       </div>
 
-      <FiltrosBar />
+      <FiltrosBar periodoInicial="actual" />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="gd-kpi">

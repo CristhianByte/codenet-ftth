@@ -127,7 +127,7 @@ export const WorkOrdersView: React.FC = () => {
         </div>
       </div>
 
-      <FiltrosBar onChange={() => setPagina(1)} />
+      <FiltrosBar onChange={() => setPagina(1)} periodoInicial="actual" />
 
       <div className="glass-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 p-3 border-b border-white/10">

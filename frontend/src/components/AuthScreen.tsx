@@ -34,13 +34,55 @@ const IndicadorFuerza: React.FC<{ clave: string }> = ({ clave }) => {
   );
 };
 
+interface CampoPasswordProps {
+  valor: string;
+  onChange: (valor: string) => void;
+  placeholder: string;
+  ver: boolean;
+  onAlternarVer: () => void;
+  className?: string;
+  disabled?: boolean;
+}
+
+/** Campo de contraseña con ojo mostrar/ocultar, con el mismo estilo que el login. */
+const CampoPassword: React.FC<CampoPasswordProps> = ({
+  valor,
+  onChange,
+  placeholder,
+  ver,
+  onAlternarVer,
+  className = '',
+  disabled = false,
+}) => (
+  <div className={`relative ${className}`}>
+    <LockKeyhole className="gd-icono-input w-4 h-4" />
+    <input
+      type={ver ? 'text' : 'password'}
+      className="gd-input gd-input-con-icono gd-input-con-ojo"
+      placeholder={placeholder}
+      disabled={disabled}
+      value={valor}
+      onChange={(e) => onChange(e.target.value)}
+    />
+    <button type="button" className="gd-boton-ojo p-1 gd-suave" onClick={onAlternarVer}
+      aria-label={ver ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+      {ver ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+    </button>
+  </div>
+);
+
 export const AuthScreen: React.FC = () => {
   const { login } = useApp();
   const [vista, setVista] = useState<Vista>('login');
   const [usuario, setUsuario] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [error, setError] = useState('');
+  const [exitoLogin, setExitoLogin] = useState('');
   const [verClave, setVerClave] = useState(false);
+  const [verClaveRegistro, setVerClaveRegistro] = useState(false);
+  const [verConfirmacionRegistro, setVerConfirmacionRegistro] = useState(false);
+  const [verClaveRecuperacion, setVerClaveRecuperacion] = useState(false);
+  const [verConfirmacionRecuperacion, setVerConfirmacionRecuperacion] = useState(false);
   const [captcha, setCaptcha] = useState<CaptchaRespuesta>({
     captchaId: '',
     question: '',
@@ -57,15 +99,21 @@ export const AuthScreen: React.FC = () => {
   const [registro, setRegistro] = useState({
     nombre: '', apellidoPaterno: '', username: '', correo: '', telefono: '', password: '',
   });
+  const [confirmacionRegistro, setConfirmacionRegistro] = useState('');
   const [mensajeRegistro, setMensajeRegistro] = useState('');
 
   const [pasoRecuperacion, setPasoRecuperacion] = useState(1);
   const [correoRecuperacion, setCorreoRecuperacion] = useState('');
   const [codigoIngresado, setCodigoIngresado] = useState('');
   const [nuevaClave, setNuevaClave] = useState('');
+  const [confirmacionRecuperacion, setConfirmacionRecuperacion] = useState('');
   const [mensajeRecuperacion, setMensajeRecuperacion] = useState('');
 
   const bloqueado = segundos > 0;
+  const coincideRegistro =
+    registro.password.length > 0 && registro.password === confirmacionRegistro;
+  const coincideRecuperacion =
+    nuevaClave.length > 0 && nuevaClave === confirmacionRecuperacion;
 
   const cargarCaptcha = useCallback(async () => {
     setCargandoCaptcha(true);
@@ -119,6 +167,7 @@ export const AuthScreen: React.FC = () => {
   const cambiarVista = (nueva: Vista) => {
     setVista(nueva);
     setError('');
+    setExitoLogin('');
     setMensajeRegistro('');
     setMensajeRecuperacion('');
   };
@@ -168,6 +217,11 @@ export const AuthScreen: React.FC = () => {
       setMensajeRegistro('La contraseña es Débil. Use 8+ caracteres con mayúsculas, minúsculas, números y símbolos.');
       return;
     }
+    if (!coincideRegistro) {
+      setMensajeRegistro('Las contraseñas no coinciden');
+      return;
+    }
+    const passwordCreada = registro.password;
     try {
       await apiAuth.register({
         nombre: registro.nombre.trim(),
@@ -175,10 +229,17 @@ export const AuthScreen: React.FC = () => {
         username,
         email: correo,
         telefono: registro.telefono.trim(),
-        password: registro.password,
+        password: passwordCreada,
       });
-      setMensajeRegistro(`Cuenta ${username} creada en PostgreSQL con contraseña bcrypt. Ingrese ahora.`);
+      setUsuario(username);
+      setContrasena(passwordCreada);
+      setVista('login');
+      setError('');
+      setExitoLogin('¡Cuenta creada con éxito! Ya puedes ingresar con tus datos.');
+      setMensajeRegistro('');
       setRegistro({ nombre: '', apellidoPaterno: '', username: '', correo: '', telefono: '', password: '' });
+      setConfirmacionRegistro('');
+      await cargarCaptcha();
     } catch (error) {
       setMensajeRegistro(mensajeError(error));
     }
@@ -212,13 +273,18 @@ export const AuthScreen: React.FC = () => {
       setMensajeRecuperacion('La nueva contraseña es Débil. No se guardó.');
       return;
     }
+    if (!coincideRecuperacion) {
+      setMensajeRecuperacion('Las contraseñas no coinciden');
+      return;
+    }
     try {
       await apiAuth.reset(correoRecuperacion.trim(), codigoIngresado.trim(), nuevaClave);
-      setMensajeRecuperacion('Contraseña actualizada. Ingrese con la nueva clave.');
+      setMensajeRecuperacion('Contraseña actualizada con éxito. Ingrese con la nueva clave.');
       setPasoRecuperacion(1);
       setCorreoRecuperacion('');
       setCodigoIngresado('');
       setNuevaClave('');
+      setConfirmacionRecuperacion('');
     } catch (error) {
       setMensajeRecuperacion(mensajeError(error));
     }
@@ -252,6 +318,11 @@ export const AuthScreen: React.FC = () => {
 
         {vista === 'login' && (
           <>
+            {exitoLogin && (
+              <div className="mb-3 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-[11px] gd-texto">
+                {exitoLogin}
+              </div>
+            )}
             <form onSubmit={entrar} className="space-y-3">
               <label className="flex flex-col gap-1.5">
                 <span className="gd-etiqueta">Usuario o correo</span>
@@ -332,7 +403,7 @@ export const AuthScreen: React.FC = () => {
         {vista === 'registro' && (
           <form onSubmit={registrar} className="space-y-3">
             <p className="gd-suave text-[11px] flex items-center gap-1.5">
-              <UserPlus className="w-4 h-4 gd-acento" /> La contraseña se encripta con bcrypt en el servidor.
+              <UserPlus className="w-4 h-4 gd-acento" /> Completa tus datos para crear tu cuenta.
             </p>
             <div className="grid grid-cols-2 gap-2">
               <input className="gd-input" placeholder="Nombre" value={registro.nombre}
@@ -349,16 +420,24 @@ export const AuthScreen: React.FC = () => {
                 onChange={(e) => setRegistro({ ...registro, correo: e.target.value })} />
               <input className="gd-input col-span-2" placeholder="Teléfono" value={registro.telefono}
                 onChange={(e) => setRegistro({ ...registro, telefono: e.target.value })} />
-              <div className="relative col-span-2">
-                <LockKeyhole className="gd-icono-input w-4 h-4" />
-                <input type="password" className="gd-input gd-input-con-icono" placeholder="Contraseña"
-                  value={registro.password}
-                  onChange={(e) => setRegistro({ ...registro, password: e.target.value })} />
-              </div>
+              <CampoPassword className="col-span-2" placeholder="Contraseña"
+                valor={registro.password} ver={verClaveRegistro}
+                onAlternarVer={() => setVerClaveRegistro((v) => !v)}
+                onChange={(valor) => setRegistro({ ...registro, password: valor })} />
+              <CampoPassword className="col-span-2" placeholder="Confirmar contraseña"
+                valor={confirmacionRegistro} ver={verConfirmacionRegistro}
+                onAlternarVer={() => setVerConfirmacionRegistro((v) => !v)}
+                onChange={setConfirmacionRegistro} />
             </div>
             <IndicadorFuerza clave={registro.password} />
+            {confirmacionRegistro.length > 0 && (
+              <p className={`text-[11px] ${coincideRegistro ? 'text-emerald-400' : 'text-red-400'}`}>
+                {coincideRegistro ? 'Las contraseñas coinciden' : 'Las contraseñas no coinciden'}
+              </p>
+            )}
             {mensajeRegistro && <p className="text-[11px] gd-acento">{mensajeRegistro}</p>}
-            <button type="submit" className="gd-btn gd-btn-primary w-full py-2.5">
+            <button type="submit" className="gd-btn gd-btn-primary w-full py-2.5"
+              disabled={!coincideRegistro}>
               Crear cuenta <ArrowRight className="w-4 h-4" />
             </button>
           </form>
@@ -384,17 +463,25 @@ export const AuthScreen: React.FC = () => {
                     inputMode="numeric" value={codigoIngresado}
                     onChange={(e) => setCodigoIngresado(e.target.value)} />
                 </div>
-                <div className="relative">
-                  <LockKeyhole className="gd-icono-input w-4 h-4" />
-                  <input type="password" className="gd-input gd-input-con-icono"
-                    placeholder="Nueva contraseña" value={nuevaClave}
-                    onChange={(e) => setNuevaClave(e.target.value)} />
-                </div>
+                <CampoPassword placeholder="Nueva contraseña" valor={nuevaClave}
+                  ver={verClaveRecuperacion}
+                  onAlternarVer={() => setVerClaveRecuperacion((v) => !v)}
+                  onChange={setNuevaClave} />
+                <CampoPassword placeholder="Confirmar contraseña" valor={confirmacionRecuperacion}
+                  ver={verConfirmacionRecuperacion}
+                  onAlternarVer={() => setVerConfirmacionRecuperacion((v) => !v)}
+                  onChange={setConfirmacionRecuperacion} />
                 <IndicadorFuerza clave={nuevaClave} />
+                {confirmacionRecuperacion.length > 0 && (
+                  <p className={`text-[11px] ${coincideRecuperacion ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {coincideRecuperacion ? 'Las contraseñas coinciden' : 'Las contraseñas no coinciden'}
+                  </p>
+                )}
               </>
             )}
             {mensajeRecuperacion && <p className="text-[11px] gd-acento break-all">{mensajeRecuperacion}</p>}
-            <button type="submit" className="gd-btn gd-btn-primary w-full py-2.5">
+            <button type="submit" className="gd-btn gd-btn-primary w-full py-2.5"
+              disabled={pasoRecuperacion === 2 && !coincideRecuperacion}>
               {pasoRecuperacion === 1 ? 'Enviar PIN por correo' : 'Guardar nueva contraseña'}
             </button>
           </form>
