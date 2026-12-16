@@ -310,13 +310,16 @@ export interface CaptchaRespuesta {
   captchaId: string;
   question: string;
   visualText: string;
+  /** Vigencia en segundos devuelta por el backend. */
+  expiresIn: number;
 }
 
 export interface RegistroPayload {
   nombre: string;
   apellidoPaterno: string;
   username: string;
-  correo: string;
+  /** Correo obligatorio validado en el servidor (formato + registros MX). */
+  email: string;
   telefono: string;
   password: string;
 }
@@ -336,10 +339,14 @@ export const apiAuth = {
   perfil: async (): Promise<UserProfile> => mapUsuario((await api.get<ApiUser>('/auth/profile')).data),
   logout: () => api.post('/auth/logout'),
   register: (datos: RegistroPayload) => api.post('/auth/register', datos),
-  forgot: async (identificador: string) =>
-    (await api.post<{ code: string; username: string }>('/auth/forgot-password', { identifier: identificador })).data,
-  reset: (identificador: string, code: string, newPassword: string) =>
-    api.post('/auth/reset-password', { identifier: identificador, code, newPassword }),
+  /** El PIN NO se devuelve: se envía por correo con la API de Brevo. */
+  forgot: async (email: string) =>
+    (await api.post<{ message: string; email: string; expiresInMinutes: number }>(
+      '/auth/forgot-password',
+      { email },
+    )).data,
+  reset: (email: string, code: string, newPassword: string) =>
+    api.post('/auth/reset-password', { email, code, newPassword }),
   fuerza: async (password: string) =>
     (await api.post<{ strength: string; score: number; feedback: string[] }>('/auth/check-password-strength', { password })).data,
 };

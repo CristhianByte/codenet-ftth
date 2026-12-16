@@ -14,15 +14,21 @@ interface LogoProps {
 export const Logo: React.FC<LogoProps> = ({ variante = 'icon', tamano, className = '' }) => {
   const esFull = variante === 'full';
   const ancho = tamano ?? (esFull ? 190 : 38);
+  // Proporción real de logo-codenet.png (764 x 580) para reservar altura desde el primer render.
+  const alto = esFull ? Math.round(ancho * (580 / 764)) : ancho;
 
   return (
     <img
       src={esFull ? logoFull : logoIcon}
       alt={esFull ? 'CodeNet FTTH' : 'CODEnet'}
       className={className}
+      width={ancho}
+      height={alto}
+      loading="eager"
+      decoding="sync"
       style={{
         width: ancho,
-        height: esFull ? 'auto' : ancho,
+        height: alto,
         objectFit: 'contain',
         display: 'block',
         flexShrink: 0,

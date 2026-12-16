@@ -22,6 +22,13 @@ export class RegisterDto {
   @IsNotEmpty()
   username: string;
 
+  /** Correo electrónico obligatorio y validado (formato + registros MX). */
+  @ApiProperty({ example: 'cristhian@codenet.bo' })
+  @IsEmail({}, { message: 'El correo electrónico no tiene un formato válido' })
+  @IsNotEmpty()
+  email: string;
+
+  /** Alias conservado para clientes anteriores. */
   @ApiPropertyOptional({ example: 'cristhian@codenet.bo' })
   @IsEmail()
   @IsOptional()
@@ -37,7 +44,7 @@ export class RegisterDto {
   @MinLength(6)
   password: string;
 
-  @ApiPropertyOptional({ example: 'TECNICO', enum: ['ADMIN', 'TECNICO'] })
+  @ApiPropertyOptional({ example: 'TECNICO', enum: ['ADMIN', 'SUPERVISOR', 'TECNICO'] })
   @IsString()
   @IsOptional()
   role?: string;
@@ -66,17 +73,28 @@ export class LoginDto {
 }
 
 export class ForgotPasswordDto {
-  @ApiProperty({ example: 'admin@codenet.bo' })
-  @IsString()
+  /** Correo registrado al que se enviará el PIN. */
+  @ApiProperty({ example: 'cristhian@codenet.bo' })
+  @IsEmail({}, { message: 'Ingrese un correo electrónico válido' })
   @IsNotEmpty()
-  identifier: string; // username o correo
+  email: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  identifier?: string;
 }
 
 export class ResetPasswordDto {
-  @ApiProperty({ example: 'admin' })
+  @ApiPropertyOptional({ example: 'cristhian@codenet.bo' })
+  @IsEmail()
+  @IsOptional()
+  email?: string;
+
+  @ApiPropertyOptional({ example: 'cristhian.paye' })
   @IsString()
-  @IsNotEmpty()
-  identifier: string;
+  @IsOptional()
+  identifier?: string;
 
   @ApiProperty({ example: '123456' })
   @IsString()

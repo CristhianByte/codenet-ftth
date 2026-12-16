@@ -1,6 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 
+/** Vigencia del CAPTCHA: 10 minutos. */
+export const CAPTCHA_TTL_SECONDS = 10 * 60;
+
+export interface CaptchaGenerado {
+  captchaId: string;
+  question: string;
+  visualText: string;
+  expiresIn: number;
+}
+
+export type ResultadoCaptcha = 'ok' | 'expired' | 'incorrect';
+
 interface CaptchaEntry {
   answer: string;
   expiresAt: number;
@@ -10,7 +22,7 @@ interface CaptchaEntry {
 export class CaptchaService {
   private store = new Map<string, CaptchaEntry>();
 
-  generateCaptcha(): { captchaId: string; question: string; visualText: string } {
+  generateCaptcha(): CaptchaGenerado {
     this.cleanExpired();
 
     const num1 = Math.floor(Math.random() * 12) + 1;
@@ -31,32 +43,34 @@ export class CaptchaService {
     }
 
     const captchaId = randomUUID();
-    // 5 minutos de validez
     this.store.set(captchaId, {
       answer: answer.toString(),
-      expiresAt: Date.now() + 5 * 60 * 1000,
+      expiresAt: Date.now() + CAPTCHA_TTL_SECONDS * 1000,
     });
 
     return {
       captchaId,
       question: `¿Cuánto es ${question}?`,
       visualText: `${question} = ?`,
+      expiresIn: CAPTCHA_TTL_SECONDS,
     };
   }
 
-  validateCaptcha(captchaId: string, userAnswer: string): boolean {
+  /** El captcha se consume siempre: se elimina antes de comparar la respuesta. */
+  validateCaptcha(captchaId: string, userAnswer: string): ResultadoCaptcha {
     this.cleanExpired();
-    if (!captchaId || !userAnswer) return false;
+    if (!captchaId) return 'expired';
 
     const entry = this.store.get(captchaId);
-    if (!entry) return false;
+    if (!entry) return 'expired';
 
-    // Eliminar tras un uso para evitar repetición
+    // Un solo uso, incluso si la respuesta está vacía o es incorrecta.
     this.store.delete(captchaId);
 
-    if (Date.now() > entry.expiresAt) return false;
+    if (Date.now() > entry.expiresAt) return 'expired';
+    if (!userAnswer || !userAnswer.trim()) return 'incorrect';
 
-    return entry.answer.trim().toLowerCase() === userAnswer.trim().toLowerCase();
+    return entry.answer.trim() === userAnswer.trim() ? 'ok' : 'incorrect';
   }
 
   private cleanExpired() {

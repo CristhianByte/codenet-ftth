@@ -19,12 +19,35 @@ import {
   ResetPasswordDto,
 } from './dto/auth.dto';
 import { evaluatePasswordStrength } from './password-strength.util';
+import { BrevoService } from './brevo.service';
+import { resolveMx } from 'node:dns/promises';
 
 const ALIAS: Record<string, string> = {
   nestor: 'nestor.tecnico',
   cristian: 'cristhian.paye',
   cristhian: 'cristhian.paye',
   jorge: 'jorge.paye',
+};
+
+/** Valida que el dominio del correo tenga registros MX activos. */
+const verificarDominioCorreo = async (correo: string): Promise<void> => {
+  const dominio = String(correo || '').split('@')[1]?.trim().toLowerCase();
+  if (!dominio) {
+    throw new BadRequestException('El correo electrónico no tiene un formato válido');
+  }
+  try {
+    const registros = await resolveMx(dominio);
+    if (!registros || registros.length === 0) {
+      throw new BadRequestException(
+        `El dominio ${dominio} no tiene registros MX válidos. Use un correo electrónico real.`,
+      );
+    }
+  } catch (error) {
+    if (error instanceof BadRequestException) throw error;
+    throw new BadRequestException(
+      `No se pudo verificar el dominio ${dominio}. Use un correo electrónico válido.`,
+    );
+  }
 };
 
 @Injectable()
@@ -36,11 +59,18 @@ export class AuthService {
     private accessLogRepository: Repository<AccessLog>,
     private jwtService: JwtService,
     private captchaService: CaptchaService,
+    private brevoService: BrevoService,
   ) {}
 
   async register(dto: RegisterDto) {
+    const correo = String(dto.email || dto.correo || '').trim().toLowerCase();
+    if (!correo) {
+      throw new BadRequestException('El correo electrónico es obligatorio');
+    }
+    await verificarDominioCorreo(correo);
+
     const existe = await this.userRepository.findOne({
-      where: [{ username: dto.username }, ...(dto.correo ? [{ email: dto.correo }] : [])],
+      where: [{ username: dto.username }, { email: correo }],
     });
     if (existe) throw new BadRequestException('El usuario o correo ya está registrado');
 
@@ -52,7 +82,7 @@ export class AuthService {
     const user = this.userRepository.create({
       name: `${dto.nombre} ${dto.apellidoPaterno || ''}`.trim(),
       username: dto.username,
-      email: dto.correo || null,
+      email: correo,
       phone: dto.telefono || null,
       location: null,
       avatarUrl: null,
@@ -82,7 +112,11 @@ export class AuthService {
   }
 
   async login(dto: LoginDto, ip: string, userAgent: string) {
-    if (!this.captchaService.validateCaptcha(dto.captchaId, dto.captchaAnswer)) {
+    const resultadoCaptcha = this.captchaService.validateCaptcha(dto.captchaId, dto.captchaAnswer);
+    if (resultadoCaptcha === 'expired') {
+      throw new BadRequestException('El CAPTCHA ha expirado, se generó uno nuevo');
+    }
+    if (resultadoCaptcha !== 'ok') {
       throw new BadRequestException('Respuesta del CAPTCHA incorrecta');
     }
 
@@ -190,35 +224,40 @@ export class AuthService {
   }
 
   async forgotPassword(dto: ForgotPasswordDto, ip: string, userAgent: string) {
-    const identificador = dto.identifier.trim().toLowerCase();
+    const correo = String(dto.email || dto.identifier || '').trim().toLowerCase();
     const user = await this.userRepository.findOne({
-      where: [{ username: ALIAS[identificador] || identificador }, { email: identificador }],
+      where: { email: correo, isActive: true },
     });
-    if (!user) throw new NotFoundException('No existe ese usuario o correo');
+    if (!user) {
+      throw new NotFoundException('No existe un usuario activo con ese correo electrónico');
+    }
 
     const codigo = Math.floor(100000 + Math.random() * 900000).toString();
     user.resetCode = codigo;
     user.resetCodeExpires = new Date(Date.now() + 15 * 60 * 1000);
     await this.userRepository.save(user);
+
+    // El PIN nunca se devuelve en la respuesta: se envía únicamente por correo real.
+    await this.brevoService.enviarPin(user.email as string, user.name || user.username, codigo);
+
     await this.logAccess(
       user,
       ip,
       userAgent,
       AccessEventType.RECUPERACION_PASSWORD,
-      `Código de verificación generado para ${user.username}`,
+      `PIN de verificación enviado al correo de ${user.username}`,
     );
     return {
-      message: 'Código de 6 dígitos generado',
-      code: codigo,
-      username: user.username,
+      message: `Código de 6 dígitos enviado a su correo electrónico ${correo}`,
+      email: correo,
       expiresInMinutes: 15,
     };
   }
 
   async resetPassword(dto: ResetPasswordDto, ip: string, userAgent: string) {
-    const identificador = dto.identifier.trim().toLowerCase();
+    const correo = String(dto.email || dto.identifier || '').trim().toLowerCase();
     const user = await this.userRepository.findOne({
-      where: [{ username: ALIAS[identificador] || identificador }, { email: identificador }],
+      where: [{ email: correo }, { username: ALIAS[correo] || correo }],
     });
     if (!user) throw new NotFoundException('Usuario no encontrado');
     if (!user.resetCode || user.resetCode !== dto.code) {

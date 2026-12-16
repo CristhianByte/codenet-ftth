@@ -94,6 +94,10 @@ const rescatarLogs = async (dataSource: DataSource): Promise<void> => {
 /** Columnas que nunca deben rellenarse automáticamente. */
 const EXCLUIDAS = new Set(['id', 'username', 'email', 'numeroSerie']);
 
+/** Claves foráneas: rellenarlas con 0 rompe las restricciones FK en PostgreSQL. */
+const esClaveForanea = (nombre: string): boolean =>
+  nombre.endsWith('Id') || nombre.endsWith('_id');
+
 /** Valores especiales por nombre de columna antes de aplicar la regla por tipo. */
 const VALORES_ESPECIALES: Record<string, string> = {
   departamento: `'La Paz'`,
@@ -119,7 +123,7 @@ const sanearNulos = async (dataSource: DataSource): Promise<void> => {
 
     for (const columna of columnas) {
       const nombre = columna.column_name;
-      if (EXCLUIDAS.has(nombre)) continue;
+      if (EXCLUIDAS.has(nombre) || esClaveForanea(nombre)) continue;
 
       let valor: string | null = null;
       if (nombre === 'isActive' || nombre === 'activo') valor = 'true';
@@ -151,10 +155,41 @@ const sanearNulos = async (dataSource: DataSource): Promise<void> => {
   }
 };
 
+/** Pone en NULL las referencias de técnico que no existen en "usuarios" (ceros huérfanos). */
+const limpiarTecnicosHuerfanos = async (dataSource: DataSource): Promise<void> => {
+  let columnas: Array<{ column_name: string }> = [];
+  try {
+    columnas = await dataSource.query(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'ordenes_trabajo'`,
+    );
+  } catch (error) {
+    logger.warn(`No se pudieron inspeccionar las FK de ordenes_trabajo: ${String(error)}`);
+    return;
+  }
+
+  const existentes = new Set(columnas.map((columna) => columna.column_name));
+  for (const columna of ['tecnicoId', 'tecnico2Id']) {
+    if (!existentes.has(columna)) continue;
+    const sql = `UPDATE "ordenes_trabajo" ot
+      SET "${columna}" = NULL
+      WHERE ot."${columna}" IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM "usuarios" u WHERE u.id = ot."${columna}")`;
+    try {
+      await dataSource.query(sql);
+      logger.log(`🧹 Limpiadas referencias huérfanas en ordenes_trabajo.${columna}`);
+    } catch (error) {
+      logger.warn(`No se pudo limpiar ordenes_trabajo.${columna}: ${String(error)}`);
+    }
+  }
+};
+
 /**
  * 1) Rescata columnas snake_case hacia camelCase en ordenes_trabajo.
- * 2) Sanea TODOS los NULL de las tablas de public.
- * Se ejecuta SIEMPRE antes de dataSource.synchronize(). No borra tablas ni filas.
+ * 2) Rescata columnas heredadas de access_logs.
+ * 3) Sanea NULL evitando claves foráneas.
+ * 4) Limpia referencias de técnico huérfanas antes de synchronize().
+ * No borra tablas ni filas.
  */
 export const rescatarColumnasHistoricas = async (dataSource: DataSource): Promise<void> => {
   if (!dataSource.isInitialized) return;
@@ -190,4 +225,6 @@ export const rescatarColumnasHistoricas = async (dataSource: DataSource): Promis
 
   await rescatarLogs(dataSource);
   await sanearNulos(dataSource);
+  // Antes de synchronize(): evita FK con id 0 que no existe en "usuarios".
+  await limpiarTecnicosHuerfanos(dataSource);
 };

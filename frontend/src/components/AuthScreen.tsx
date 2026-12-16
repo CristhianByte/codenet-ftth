@@ -43,9 +43,13 @@ export const AuthScreen: React.FC = () => {
   const [verClave, setVerClave] = useState(false);
   const [captcha, setCaptcha] = useState<CaptchaRespuesta>({
     captchaId: '',
-    question: 'Cargando...',
-    visualText: 'Cargando...',
+    question: '',
+    visualText: '',
+    expiresIn: 0,
   });
+  const [cargandoCaptcha, setCargandoCaptcha] = useState(true);
+  const [mostrarReintento, setMostrarReintento] = useState(false);
+  const [captchaEnfocado, setCaptchaEnfocado] = useState(false);
   const [captchaTexto, setCaptchaTexto] = useState('');
   const [intentos, setIntentos] = useState(0);
   const [segundos, setSegundos] = useState(0);
@@ -56,8 +60,7 @@ export const AuthScreen: React.FC = () => {
   const [mensajeRegistro, setMensajeRegistro] = useState('');
 
   const [pasoRecuperacion, setPasoRecuperacion] = useState(1);
-  const [identificador, setIdentificador] = useState('');
-  const [codigoGenerado, setCodigoGenerado] = useState('');
+  const [correoRecuperacion, setCorreoRecuperacion] = useState('');
   const [codigoIngresado, setCodigoIngresado] = useState('');
   const [nuevaClave, setNuevaClave] = useState('');
   const [mensajeRecuperacion, setMensajeRecuperacion] = useState('');
@@ -65,12 +68,19 @@ export const AuthScreen: React.FC = () => {
   const bloqueado = segundos > 0;
 
   const cargarCaptcha = useCallback(async () => {
+    setCargandoCaptcha(true);
+    setMostrarReintento(false);
+    setCaptchaTexto('');
+    const temporizadorReintento = window.setTimeout(() => setMostrarReintento(true), 3000);
     try {
       const nuevo = await apiAuth.captcha();
       setCaptcha(nuevo);
-      setCaptchaTexto('');
     } catch {
-      setError('No se pudo cargar el CAPTCHA del servidor.');
+      setError('No se pudo cargar el CAPTCHA. Verifique su conexión.');
+      setMostrarReintento(true);
+    } finally {
+      window.clearTimeout(temporizadorReintento);
+      setCargandoCaptcha(false);
     }
   }, []);
 
@@ -80,6 +90,23 @@ export const AuthScreen: React.FC = () => {
     }, 0);
     return () => window.clearTimeout(temporizador);
   }, [cargarCaptcha]);
+
+  /** Renueva silenciosamente antes de los 10 min de validez cuando nadie está escribiendo. */
+  useEffect(() => {
+    if (vista !== 'login' || !captcha.expiresIn) return;
+    const esperaSegundos = Math.min(4 * 60, Math.max(30, captcha.expiresIn - 60));
+    const temporizador = window.setTimeout(() => {
+      if (!captchaTexto.trim() && !captchaEnfocado) void cargarCaptcha();
+    }, esperaSegundos * 1000);
+    return () => window.clearTimeout(temporizador);
+  }, [
+    vista,
+    captcha.captchaId,
+    captcha.expiresIn,
+    captchaTexto,
+    captchaEnfocado,
+    cargarCaptcha,
+  ]);
 
   useEffect(() => {
     if (!bloqueado) return;
@@ -98,7 +125,7 @@ export const AuthScreen: React.FC = () => {
 
   const entrar = async (evento: React.FormEvent) => {
     evento.preventDefault();
-    if (bloqueado) return;
+    if (bloqueado || cargandoCaptcha) return;
     if (!captchaTexto.trim()) {
       setError('Respuesta del CAPTCHA incorrecta');
       await cargarCaptcha();
@@ -110,7 +137,8 @@ export const AuthScreen: React.FC = () => {
     } catch (error) {
       const mensaje = mensajeError(error);
       setError(mensaje);
-      if (/captcha/i.test(mensaje)) await cargarCaptcha();
+      // Ante cualquier fallo se descarta la respuesta y se emite un CAPTCHA nuevo.
+      await cargarCaptcha();
       const restantes = segundosBloqueo(error);
       if (restantes > 0) {
         setSegundos(restantes);
@@ -127,8 +155,13 @@ export const AuthScreen: React.FC = () => {
   const registrar = async (evento: React.FormEvent) => {
     evento.preventDefault();
     const username = registro.username.trim();
-    if (!registro.nombre.trim() || !username || !registro.correo.trim()) {
-      setMensajeRegistro('Complete nombre, usuario y correo.');
+    const correo = registro.correo.trim();
+    if (!registro.nombre.trim() || !username || !correo) {
+      setMensajeRegistro('Complete nombre, usuario y correo electrónico.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      setMensajeRegistro('Ingrese un correo electrónico válido.');
       return;
     }
     if (fuerzaContrasena(registro.password) === 'debil') {
@@ -140,7 +173,7 @@ export const AuthScreen: React.FC = () => {
         nombre: registro.nombre.trim(),
         apellidoPaterno: registro.apellidoPaterno.trim(),
         username,
-        correo: registro.correo.trim(),
+        email: correo,
         telefono: registro.telefono.trim(),
         password: registro.password,
       });
@@ -153,11 +186,17 @@ export const AuthScreen: React.FC = () => {
 
   const enviarCodigo = async (evento: React.FormEvent) => {
     evento.preventDefault();
+    const correo = correoRecuperacion.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      setMensajeRecuperacion('Ingrese un correo electrónico válido.');
+      return;
+    }
     try {
-      const respuesta = await apiAuth.forgot(identificador.trim());
-      setCodigoGenerado(respuesta.code);
+      const respuesta = await apiAuth.forgot(correo);
       setPasoRecuperacion(2);
-      setMensajeRecuperacion(`Código de verificación para ${respuesta.username}: ${respuesta.code}`);
+      setMensajeRecuperacion(
+        `${respuesta.message} Revisa tu bandeja de entrada (también la carpeta de spam).`,
+      );
     } catch (error) {
       setMensajeRecuperacion(mensajeError(error));
     }
@@ -165,8 +204,8 @@ export const AuthScreen: React.FC = () => {
 
   const restablecer = async (evento: React.FormEvent) => {
     evento.preventDefault();
-    if (codigoIngresado.trim() !== codigoGenerado) {
-      setMensajeRecuperacion('El código de verificación no coincide.');
+    if (!/^\d{6}$/.test(codigoIngresado.trim())) {
+      setMensajeRecuperacion('Ingrese el PIN de 6 dígitos recibido en su correo.');
       return;
     }
     if (fuerzaContrasena(nuevaClave) === 'debil') {
@@ -174,10 +213,10 @@ export const AuthScreen: React.FC = () => {
       return;
     }
     try {
-      await apiAuth.reset(identificador.trim(), codigoIngresado.trim(), nuevaClave);
-      setMensajeRecuperacion('Contraseña actualizada en PostgreSQL. Ingrese con la nueva clave.');
+      await apiAuth.reset(correoRecuperacion.trim(), codigoIngresado.trim(), nuevaClave);
+      setMensajeRecuperacion('Contraseña actualizada. Ingrese con la nueva clave.');
       setPasoRecuperacion(1);
-      setCodigoGenerado('');
+      setCorreoRecuperacion('');
       setCodigoIngresado('');
       setNuevaClave('');
     } catch (error) {
@@ -241,15 +280,33 @@ export const AuthScreen: React.FC = () => {
 
               <div className="gd-seccion flex flex-wrap items-end gap-2">
                 <div className="flex-1 min-w-[140px]">
-                  <span className="gd-etiqueta">CAPTCHA: {captcha.visualText}</span>
+                  <div className="flex h-5 items-center" aria-live="polite">
+                    {cargandoCaptcha ? (
+                      <span className="gd-skeleton inline-block h-3 w-40 rounded" />
+                    ) : (
+                      <span className="gd-etiqueta transition-opacity duration-300">
+                        CAPTCHA: {captcha.visualText}
+                      </span>
+                    )}
+                  </div>
                   <input type="number" className="gd-input mt-1.5" inputMode="numeric"
-                    placeholder="Resultado" disabled={bloqueado} value={captchaTexto}
+                    placeholder="Resultado" disabled={bloqueado || cargandoCaptcha} value={captchaTexto}
+                    onFocus={() => setCaptchaEnfocado(true)}
+                    onBlur={() => setCaptchaEnfocado(false)}
                     onChange={(e) => { setCaptchaTexto(e.target.value); setError(''); }} />
                 </div>
-                <button type="button" className="gd-btn gd-btn-icon" onClick={() => void cargarCaptcha()}
-                  title="Regenerar operación" aria-label="Regenerar CAPTCHA">
-                  <RefreshCw className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button type="button" className="gd-btn gd-btn-icon" disabled={cargandoCaptcha}
+                    onClick={() => void cargarCaptcha()}
+                    title="Regenerar operación" aria-label="Regenerar CAPTCHA">
+                    <RefreshCw className={`w-4 h-4 ${cargandoCaptcha ? 'animate-spin' : ''}`} />
+                  </button>
+                  {mostrarReintento && !cargandoCaptcha && (
+                    <button type="button" className="gd-btn text-[11px]" onClick={() => void cargarCaptcha()}>
+                      Reintentar
+                    </button>
+                  )}
+                </div>
               </div>
 
               {error && <p className="text-xs text-red-400">{error}</p>}
@@ -259,7 +316,8 @@ export const AuthScreen: React.FC = () => {
                 </p>
               )}
 
-              <button type="submit" className="gd-btn gd-btn-primary w-full py-2.5" disabled={bloqueado}>
+              <button type="submit" className="gd-btn gd-btn-primary w-full py-2.5"
+                disabled={bloqueado || cargandoCaptcha}>
                 Ingresar al sistema <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -286,7 +344,8 @@ export const AuthScreen: React.FC = () => {
                 <input className="gd-input gd-input-con-icono" placeholder="Usuario" value={registro.username}
                   onChange={(e) => setRegistro({ ...registro, username: e.target.value })} />
               </div>
-              <input type="email" className="gd-input" placeholder="Correo" value={registro.correo}
+              <input type="email" className="gd-input" placeholder="Correo electrónico" required
+                value={registro.correo}
                 onChange={(e) => setRegistro({ ...registro, correo: e.target.value })} />
               <input className="gd-input col-span-2" placeholder="Teléfono" value={registro.telefono}
                 onChange={(e) => setRegistro({ ...registro, telefono: e.target.value })} />
@@ -308,13 +367,14 @@ export const AuthScreen: React.FC = () => {
         {vista === 'recuperar' && (
           <form onSubmit={pasoRecuperacion === 1 ? enviarCodigo : restablecer} className="space-y-3">
             <p className="gd-suave text-[11px] flex items-center gap-1.5">
-              <KeyRound className="w-4 h-4 gd-dorado" /> Recuperación en 2 pasos con PIN de 6 dígitos.
+              <KeyRound className="w-4 h-4 gd-dorado" /> Recuperación en 2 pasos: enviamos un PIN de 6 dígitos a su correo.
             </p>
             <div className="relative">
               <UserRound className="gd-icono-input w-4 h-4" />
-              <input className="gd-input gd-input-con-icono" placeholder="Usuario o correo registrado"
-                disabled={pasoRecuperacion === 2} value={identificador}
-                onChange={(e) => setIdentificador(e.target.value)} />
+              <input type="email" className="gd-input gd-input-con-icono" required
+                placeholder="Correo electrónico registrado"
+                disabled={pasoRecuperacion === 2} value={correoRecuperacion}
+                onChange={(e) => setCorreoRecuperacion(e.target.value)} />
             </div>
             {pasoRecuperacion === 2 && (
               <>
@@ -335,7 +395,7 @@ export const AuthScreen: React.FC = () => {
             )}
             {mensajeRecuperacion && <p className="text-[11px] gd-acento break-all">{mensajeRecuperacion}</p>}
             <button type="submit" className="gd-btn gd-btn-primary w-full py-2.5">
-              {pasoRecuperacion === 1 ? 'Enviar código' : 'Guardar nueva contraseña'}
+              {pasoRecuperacion === 1 ? 'Enviar PIN por correo' : 'Guardar nueva contraseña'}
             </button>
           </form>
         )}

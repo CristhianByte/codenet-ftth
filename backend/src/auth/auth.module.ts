@@ -6,6 +6,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { CaptchaService } from './captcha.service';
+import { BrevoService } from './brevo.service';
 import { JwtStrategy } from './jwt.strategy';
 import { User } from '../users/user.entity';
 import { AccessLog } from '../logs/access-log.entity';
@@ -24,7 +25,7 @@ import { AccessLog } from '../logs/access-log.entity';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, CaptchaService, JwtStrategy],
+  providers: [AuthService, CaptchaService, BrevoService, JwtStrategy],
   exports: [AuthService, JwtStrategy, PassportModule],
 })
 export class AuthModule {}
